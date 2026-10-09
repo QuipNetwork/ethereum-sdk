@@ -30,8 +30,11 @@ have no external standard, so QUIP defines its own:
 - `algorithm` defaults to the reserved experimental identifier
   `0x7FFFFFFF`. The SHRINCS profile is pre-standard. Registered
   identifiers come later, below `0x7F000000`.
-- `network` defaults to `20049` (`0x4E51`, ASCII "QN" little-endian) — the
-  QUIP network chain ID. The network identifier is a fixed constant.
+- `network` defaults to `20049` (`0x4E51`, ASCII "QN" little-endian), the
+  QUIP network identifier. It is not the Aglais test network's EVM chain
+  ID, which is `20033`; quip-validator's mainnet preset, not yet launched,
+  reserves `20049` as its chain ID. The network identifier is a fixed
+  constant.
   It does not follow the deployment chain, so one mnemonic yields the
   same keys on every EVM chain.
 - `account` defaults to `0`.
