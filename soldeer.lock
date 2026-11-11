@@ -7,9 +7,9 @@ integrity = "bce03af7ada1eee21a7fff393f238bcd7cd75a022a4db55ffb6b0dbb32433d35"
 
 [[dependencies]]
 name = "@quip.network/hashsigs-solidity"
-version = "0.3.0"
+version = "0.4.0"
 git = "git@gitlab.com:quip.network/hashsigs-solidity.git"
-rev = "da325ddb56ed1a8fe52d7aa108e3a56c2326b37f"
+rev = "ef065606a93dabd63f0c799cce0c235615f38fbf"
 
 [[dependencies]]
 name = "forge-std"
