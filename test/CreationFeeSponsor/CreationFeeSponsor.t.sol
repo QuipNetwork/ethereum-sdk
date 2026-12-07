@@ -6,7 +6,7 @@ import {LibClone} from "solady-0.1.26/src/utils/LibClone.sol";
 import {WalletFactory} from "../../contracts/WalletFactory.sol";
 import {IWalletFactory} from "../../contracts/interfaces/IWalletFactory.sol";
 import {CreationFeeSponsor} from "../../contracts/CreationFeeSponsor.sol";
-import {MockOwnerRecordingWallet} from "../mocks/MockOwnerRecordingWallet.sol";
+import {MockWallet} from "../mocks/MockWallet.sol";
 
 contract CreationFeeSponsorTest is Test {
     WalletFactory public factory;
@@ -32,7 +32,7 @@ contract CreationFeeSponsorTest is Test {
             payable(LibClone.deployERC1967(address(factoryImpl)))
         );
         factory.initialize(payable(FACTORY_ADMIN));
-        MockOwnerRecordingWallet walletImplementation = new MockOwnerRecordingWallet();
+        MockWallet walletImplementation = new MockWallet();
         vm.startPrank(FACTORY_ADMIN);
         factory.vetImplementation(address(walletImplementation));
         factory.setCreationFee(CREATION_FEE);

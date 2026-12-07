@@ -14,6 +14,15 @@ contract CreationFeeSponsor_transferOwnership is CreationFeeSponsorTest {
         assertEq(BOB.balance, 1);
     }
 
+    function test_transferOwnership_revokesTheOldOwner() public {
+        vm.prank(OWNER);
+        sponsor.transferOwnership(BOB);
+
+        vm.expectRevert(Ownable.Unauthorized.selector);
+        vm.prank(OWNER);
+        sponsor.withdraw(payable(OWNER), 1);
+    }
+
     function test_transferOwnership_revertsWhen_callerIsNotTheOwner() public {
         vm.expectRevert(Ownable.Unauthorized.selector);
         vm.prank(BOB);
