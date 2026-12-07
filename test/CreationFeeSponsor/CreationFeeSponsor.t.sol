@@ -6,11 +6,10 @@ import {LibClone} from "solady-0.1.26/src/utils/LibClone.sol";
 import {WalletFactory} from "../../contracts/WalletFactory.sol";
 import {IWalletFactory} from "../../contracts/interfaces/IWalletFactory.sol";
 import {CreationFeeSponsor} from "../../contracts/CreationFeeSponsor.sol";
-import {MockIdentityWallet} from "../mocks/MockIdentityWallet.sol";
+import {MockOwnerRecordingWallet} from "../mocks/MockOwnerRecordingWallet.sol";
 
 contract CreationFeeSponsorTest is Test {
     WalletFactory public factory;
-    MockIdentityWallet public walletImplementation;
     CreationFeeSponsor public sponsor;
 
     address public FACTORY_ADMIN = makeAddr("factoryAdmin");
@@ -22,6 +21,7 @@ contract CreationFeeSponsorTest is Test {
     uint256 public constant CREATION_FEE = 0.0004 ether;
     uint256 public constant SPONSOR_BALANCE = 1 ether;
     uint256 public constant IMPL_INDEX = 0;
+    bytes32 public constant ALICE_IDENTITY = keccak256("alice identity");
     bytes public constant PAYLOAD = hex"c0ffee";
 
     function setUp() public virtual {
@@ -32,7 +32,7 @@ contract CreationFeeSponsorTest is Test {
             payable(LibClone.deployERC1967(address(factoryImpl)))
         );
         factory.initialize(payable(FACTORY_ADMIN));
-        walletImplementation = new MockIdentityWallet(address(factory));
+        MockOwnerRecordingWallet walletImplementation = new MockOwnerRecordingWallet();
         vm.startPrank(FACTORY_ADMIN);
         factory.vetImplementation(address(walletImplementation));
         factory.setCreationFee(CREATION_FEE);
@@ -43,6 +43,7 @@ contract CreationFeeSponsorTest is Test {
             OWNER
         );
         vm.deal(address(sponsor), SPONSOR_BALANCE);
+        vm.deal(ALICE, 1 ether);
     }
 
     function test_setUp() public view virtual {
@@ -52,8 +53,25 @@ contract CreationFeeSponsorTest is Test {
         assertEq(factory.creationFee(), CREATION_FEE);
     }
 
-    function _identity(address user) internal view returns (bytes32) {
-        return walletImplementation.identity(user, PAYLOAD);
+    function _expectedTicketDigest(
+        address sponsorAddress,
+        address user,
+        bytes32 commitment
+    ) internal view returns (bytes32) {
+        return
+            keccak256(
+                abi.encodePacked(
+                    "\x19Ethereum Signed Message:\n32",
+                    keccak256(
+                        abi.encode(
+                            block.chainid,
+                            sponsorAddress,
+                            user,
+                            commitment
+                        )
+                    )
+                )
+            );
     }
 
     function _ticket(
@@ -63,12 +81,8 @@ contract CreationFeeSponsorTest is Test {
     ) internal view returns (bytes memory) {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(
             signerKey,
-            sponsor.ticketHash(user, commitment)
+            _expectedTicketDigest(address(sponsor), user, commitment)
         );
         return abi.encodePacked(r, s, v);
-    }
-
-    function _ownerTicket(address user) internal view returns (bytes memory) {
-        return _ticket(OWNER_KEY, user, _identity(user));
     }
 }

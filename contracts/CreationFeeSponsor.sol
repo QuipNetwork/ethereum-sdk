@@ -23,21 +23,10 @@ import {IWalletFactory} from "./interfaces/IWalletFactory.sol";
 
 contract CreationFeeSponsor is Ownable {
     error InvalidTicket();
-    error RenounceDisabled();
-    error ZeroAddressOwner();
-
-    event FeeSponsored(
-        address indexed walletOwner,
-        bytes32 indexed commitment,
-        address wallet,
-        uint256 fee
-    );
-    event Withdrawn(address indexed to, uint256 amount);
 
     IWalletFactory public immutable FACTORY;
 
     constructor(IWalletFactory factory, address initialOwner) {
-        if (initialOwner == address(0)) revert ZeroAddressOwner();
         FACTORY = factory;
         _initializeOwner(initialOwner);
     }
@@ -49,7 +38,7 @@ contract CreationFeeSponsor is Ownable {
         uint256 implementationIndex,
         bytes calldata payload,
         bytes calldata ticket
-    ) external returns (address wallet) {
+    ) external returns (address) {
         if (
             !SignatureCheckerLib.isValidSignatureNowCalldata(
                 owner(),
@@ -59,23 +48,17 @@ contract CreationFeeSponsor is Ownable {
         ) {
             revert InvalidTicket();
         }
-        uint256 fee = FACTORY.creationFee();
-        wallet = FACTORY.deploySpecificWalletProxy{value: fee}(
-            commitment,
-            implementationIndex,
-            payable(msg.sender),
-            payload
-        );
-        emit FeeSponsored(msg.sender, commitment, wallet, fee);
+        return
+            FACTORY.deploySpecificWalletProxy{value: FACTORY.creationFee()}(
+                commitment,
+                implementationIndex,
+                payable(msg.sender),
+                payload
+            );
     }
 
     function withdraw(address payable to, uint256 amount) external onlyOwner {
         SafeTransferLib.safeTransferETH(to, amount);
-        emit Withdrawn(to, amount);
-    }
-
-    function renounceOwnership() public payable override onlyOwner {
-        revert RenounceDisabled();
     }
 
     function ticketHash(
