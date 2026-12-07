@@ -4,7 +4,7 @@ pragma solidity ^0.8.33;
 import {WalletFactoryTest} from "../WalletFactory.t.sol";
 import {WalletFactoryDeployHandler} from "./support/DeployHandler.sol";
 import {WOTSPlusImplementation} from "../../../contracts/deprecated/wots/WOTSPlusImplementation.sol";
-import {ERC1967Utils} from "@openzeppelin-contracts-5.6.0-rc.1/proxy/ERC1967/ERC1967Utils.sol";
+import {ERC1967Utils} from "@openzeppelin-contracts-5.6.1/proxy/ERC1967/ERC1967Utils.sol";
 
 // Inline invariant budget. Every handler call derives a full WOTS+ keyset in the EVM
 // (~40ms each), so this suite caps runs/depth here. Inline config outranks the

@@ -14,7 +14,7 @@ import {ShrincsWalletHarness} from "../../harness/ShrincsWalletHarness.sol";
 import {SHRINCSTestSigner} from "@quip.network/hashsigs-solidity-0.4.0/test/helpers/SHRINCSTestSigner.sol";
 import {ShrincsWalletStorage as Storage} from "../../../contracts/shrincs/ShrincsWalletStorage.sol";
 import {ShrincsWalletTest} from "../ShrincsWallet.t.sol";
-import {ERC1967Utils} from "@openzeppelin-contracts-5.6.0-rc.1/proxy/ERC1967/ERC1967Utils.sol";
+import {ERC1967Utils} from "@openzeppelin-contracts-5.6.1/proxy/ERC1967/ERC1967Utils.sol";
 
 // ERC-1967 implementation slot (`uint256(keccak256("eip1967.proxy.implementation")) - 1`).
 bytes32 constant IMPL_SLOT = ERC1967Utils.IMPLEMENTATION_SLOT;

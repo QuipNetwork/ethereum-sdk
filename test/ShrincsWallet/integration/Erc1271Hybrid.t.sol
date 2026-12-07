@@ -4,12 +4,12 @@ pragma solidity ^0.8.33;
 import {SHRINCS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS.sol";
 import {StatelessLayout} from "@quip.network/hashsigs-solidity-0.4.0/contracts/StatelessLayout.sol";
 import {SHRINCSTestSigner} from "@quip.network/hashsigs-solidity-0.4.0/test/helpers/SHRINCSTestSigner.sol";
-import {SignatureChecker} from "@openzeppelin-contracts-5.6.0-rc.1/utils/cryptography/SignatureChecker.sol";
+import {SignatureChecker} from "@openzeppelin-contracts-5.6.1/utils/cryptography/SignatureChecker.sol";
 import {SignatureCheckerLib} from "solady-0.1.26/src/utils/SignatureCheckerLib.sol";
 import {HashSuite} from "shrincs-hash/HashSuite.sol";
 import {ShrincsWalletCodec as Codec} from "../../../contracts/shrincs/ShrincsWalletCodec.sol";
 import {ShrincsWalletTest} from "../ShrincsWallet.t.sol";
-import {IERC1271} from "@openzeppelin-contracts-5.6.0-rc.1/interfaces/IERC1271.sol";
+import {IERC1271} from "@openzeppelin-contracts-5.6.1/interfaces/IERC1271.sol";
 
 /// @dev A minimal relying protocol: it settles an order once the order's `signer` approves the
 ///      order hash. The check goes through the two signature-checker libraries protocols use in

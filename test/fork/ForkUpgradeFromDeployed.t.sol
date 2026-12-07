@@ -16,7 +16,7 @@ import {SPHINCSPlusC256sKeccak} from "@quip.network/hashsigs-solidity-0.4.0/cont
 import {ShrincsWallet} from "../../contracts/shrincs/ShrincsWallet.sol";
 import {ShrincsWalletCodec as Codec} from "../../contracts/shrincs/ShrincsWalletCodec.sol";
 import {IShrincsWallet} from "../../contracts/shrincs/interfaces/IShrincsWallet.sol";
-import {ERC1967Utils} from "@openzeppelin-contracts-5.6.0-rc.1/proxy/ERC1967/ERC1967Utils.sol";
+import {ERC1967Utils} from "@openzeppelin-contracts-5.6.1/proxy/ERC1967/ERC1967Utils.sol";
 import {SHRINCS256sKeccakHarness} from "../harness/SHRINCS256sKeccakHarness.sol";
 
 /// @dev The live WalletFactory surface this test needs (frozen, deployed).

@@ -4,7 +4,7 @@ pragma solidity ^0.8.33;
 import {IShrincsWallet} from "../../../contracts/shrincs/interfaces/IShrincsWallet.sol";
 import {ShrincsWalletHarness} from "../../harness/ShrincsWalletHarness.sol";
 import {ShrincsWalletTest} from "../ShrincsWallet.t.sol";
-import {ERC1967Utils} from "@openzeppelin-contracts-5.6.0-rc.1/proxy/ERC1967/ERC1967Utils.sol";
+import {ERC1967Utils} from "@openzeppelin-contracts-5.6.1/proxy/ERC1967/ERC1967Utils.sol";
 
 /// @dev Unit tests for `_enforceUpgradeInFlight`, the sole gate on `migrate`: it passes exactly
 ///      when the ERC-1967 slot holds a PREVIOUS implementation (an upgrade into this code is in

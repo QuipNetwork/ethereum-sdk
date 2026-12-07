@@ -14,7 +14,7 @@ import {DeployConstants} from "../../script/Constants.sol";
 import {IVettingFactory} from "../../script/DeployHelpers.sol";
 import {DeployShrincsBase} from "../../script/DeployShrincsBase.sol";
 import {DeployFactoryBase} from "../../script/DeployFactoryBase.sol";
-import {ERC1967Utils} from "@openzeppelin-contracts-5.6.0-rc.1/proxy/ERC1967/ERC1967Utils.sol";
+import {ERC1967Utils} from "@openzeppelin-contracts-5.6.1/proxy/ERC1967/ERC1967Utils.sol";
 import {SHRINCS256sKeccakHarness} from "../harness/SHRINCS256sKeccakHarness.sol";
 
 /// Public wrapper exposing the internal deploy-base helpers so a `Test` can drive

@@ -10,7 +10,7 @@ import {ShrincsWalletHarness} from "../../harness/ShrincsWalletHarness.sol";
 import {Safe150Bytecode as SafeCode} from "./Safe150Bytecode.sol";
 import {ISafe150, ISafeProxyFactory150, ICompatibilityFallbackHandler150} from "./ISafe150.sol";
 import {ShrincsWalletTest} from "../ShrincsWallet.t.sol";
-import {IERC1271} from "@openzeppelin-contracts-5.6.0-rc.1/interfaces/IERC1271.sol";
+import {IERC1271} from "@openzeppelin-contracts-5.6.1/interfaces/IERC1271.sol";
 
 /// @title ShrincsWallet as a Safe v1.5.0 owner
 /// @dev The wallet's fixed-layout ERC-1271 envelope driven through the REAL Safe v1.5.0 deployment:

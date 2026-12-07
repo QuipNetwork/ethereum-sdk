@@ -4,7 +4,7 @@ pragma solidity ^0.8.33;
 import {Test} from "forge-std-1.14.0/Test.sol";
 import {ShrincsWalletHarness} from "../../../harness/ShrincsWalletHarness.sol";
 import {IShrincsWallet} from "../../../../contracts/shrincs/interfaces/IShrincsWallet.sol";
-import {IERC1271} from "@openzeppelin-contracts-5.6.0-rc.1/interfaces/IERC1271.sol";
+import {IERC1271} from "@openzeppelin-contracts-5.6.1/interfaces/IERC1271.sol";
 
 contract SignedActionsEntryPoint {
     mapping(address => uint256) internal deposits;
