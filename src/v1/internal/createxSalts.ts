@@ -74,17 +74,19 @@ export const SHRINCS_PROFILE_ID: Hex = keccak256(toHex("shrincs-256s-keccak"));
 /// `V1.0.1-beta` preimage was already consumed on the testnets. The Shrincs
 /// impls moved to `-beta.2` for the spent-tree registries fix and to `-beta.3`
 /// for the audit-fix generation (four-tree ERC-1271 isolation, two-party
-/// handover, never-revert framing); each time the proxies and the unchanged
-/// WalletFactory impl stay put and the paymaster proxies are upgraded in place.
+/// handover, never-revert framing), and to `-beta.4` for hashsigs-solidity
+/// 0.4.0 (V5 verifier, fixed-layout stateless signatures); each time the
+/// proxies and the unchanged WalletFactory impl stay put and the paymaster
+/// proxies are upgraded in place.
 export const LIVE_SALT_PREIMAGES = {
   WalletFactoryImpl: toHex("QUIP:WalletFactory:Impl:V1.0.1-beta.1"),
   WalletFactoryProxy: toHex("QUIP:WalletFactory:Proxy:V1.0.1"),
   ShrincsWalletImplementation: concatHex([
-    toHex("QUIP:ShrincsWallet:Impl:V1.0.1-beta.3:"),
+    toHex("QUIP:ShrincsWallet:Impl:V1.0.1-beta.4:"),
     SHRINCS_PROFILE_ID,
   ]),
   ShrincsPaymasterImpl: concatHex([
-    toHex("QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.3:"),
+    toHex("QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.4:"),
     SHRINCS_PROFILE_ID,
   ]),
   ShrincsPaymasterProxy: toHex("QUIP:ShrincsPaymaster:Proxy:V1.0.1"),

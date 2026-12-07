@@ -176,10 +176,13 @@ Every SHRINCS address is a sender-guarded CREATE3 value — identical on every c
 | Contract | Address |
 |---|---|
 | WalletFactory proxy | `0xA2B2F71456a799FCf4EF7A3111c4B96b3e928cc8` |
-| ShrincsWallet implementation (`V1.0.1-beta.3`) | `0xc4E4652898bB12C4f0Ba9083829689B1963135E7` |
+| ShrincsWallet implementation `V1.0.1-beta.4` (hashsigs-solidity 0.4.0, fixed-layout stateless signatures; **not deployed yet** — testnets first) | `0xF1d46c0D63d4b9E818000A08B8814256Ff6A7683` |
+| ShrincsWallet implementation `V1.0.1-beta.3` (what Base and Ethereum create today; existing wallets upgrade via `upgradeToAndCall`) | `0xc4E4652898bB12C4f0Ba9083829689B1963135E7` |
 | ShrincsWallet implementation `V1.0.1-beta.2` (superseded, still vetted; existing wallets upgrade via `upgradeToAndCall` + `migrate`) | `0x680840c831c6D147404a0e00edA08a5360564FBC` |
 | ShrincsPaymaster proxy | `0x430c8c89492E3541e141148Dd7a7D6dD432e5890` |
-| SHRINCS256sKeccak verifier (V4) | `0xF2f9E6D692da41b089c3c261c41509669eEc5567` |
+| SHRINCS256sKeccak verifier V5 (pinned by `-beta.4`; live on Base Sepolia and OP Sepolia only) | `0x650fE657d289F354352243100ae5d5c3cAe214B7` |
+| SPHINCSPlusC256sKeccak verifier V4 (V5's stateless delegate; same chains) | `0xD0bADF4aF24f2CaF2AAf82a31c7296002CcD62e4` |
+| SHRINCS256sKeccak verifier V4 (pinned by `-beta.3` and earlier) | `0xF2f9E6D692da41b089c3c261c41509669eEc5567` |
 | EntryPoint v0.7 | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
 
 The paymaster's sponsorship key on both testnets has commitment `0x538c6eb0aa2a22531068031057e7baac0b1d5dea46a8473bbe96c0aad4e807bf` (`maxSignatures` 4096, QUIP HD derivation index 0). On Base mainnet it is a graft — `deriveKeyPair({ statefulIndex: 1, statelessIndex: 0, maxSignatures: 4096 })`, commitment `0x0727577159d5862d456780f62343b8a0b02e89ac084de267ea42288b55c56857`, epoch 1 — pass it as `keypair` to `ShrincsPaymasterClient`. On Ethereum mainnet the key follows the per-chain HD convention (network level = chain id): `ShrincsSigner.create(secret, { network: 1 })` with `derivationIndex: 0`, commitment `0x75de842a5faa9c8f274883a989807f0b1ba89e154f8f7a8f6e0860e9b59864bd`, epoch 0. Neither mainnet paymaster's EntryPoint deposit is funded yet, so sponsored userOps fail with `AA31` until it is. Full salt/derivation records live in `DEPLOYMENTS.md` of the contracts repo. The previous V1.0.0 generation (factory `0xdCD90563…`) is retired; wallets created through it are not reachable from this SDK version.
@@ -209,7 +212,9 @@ The `deprecated/v0` client targets the original pre-v1 contracts. Its method nam
 | Stateless signatures | Wallets built from this tree verify stateless signatures in the fixed layout of hashsigs-solidity 0.4.0: `recoverWallet`, `transferOwnership` and the `verifyUpgrade` probe take the signature as `bytes` (29,092 bytes on 256s), not an ABI struct. The client methods are unchanged; the SDK picks the encoding from the wallet's generation (`quirks.statelessSignatureEncoding`), so V1.0.1-beta.2 wallets keep working. |
 | ERC-1271 | `encodeErc1271Signature` now returns the fixed-layout envelope `MAGIC "QPCS" ‖ VERSION ‖ PROFILE_ID ‖ owner ECDSA ‖ PK ‖ PQ` (29,358 bytes on 256s, down from 91,840). Same parameters. `encodeLegacyErc1271Signature` produces the previous ABI form for V1.0.1-beta.2 wallets; `signErc1271` chooses between them. |
 | New surface | `encodeStatelessSignature`, `encodeStatelessPayload`, `getErc1271Version()`, `StatelessEncodingLengthError`, and the layout constants (`STATELESS_PQ_BYTES`, `ERC1271_SIGNATURE_BYTES`, …). |
-| Verifier | Contracts pin the hashsigs-solidity 0.4.0 `SHRINCS256sKeccak`. Its SPHINCSPlusC sibling moved to `0xD0bADF4aF24f2CaF2AAf82a31c7296002CcD62e4`. |
+| Verifier | `-beta.4` contracts pin the hashsigs-solidity 0.4.0 `SHRINCS256sKeccak` V5 at `0x650fE657d289F354352243100ae5d5c3cAe214B7`, with its SPHINCSPlusC sibling at `0xD0bADF4aF24f2CaF2AAf82a31c7296002CcD62e4`. The pair is live on Base Sepolia and OP Sepolia only. |
+| Addresses | `getShrincsAddresses()` is now per chain where chains differ. The default entry is the `-beta.4` generation (wallet implementation `0xF1d46c0D63d4b9E818000A08B8814256Ff6A7683`, V5 verifier). Base (8453) and Ethereum (1) return the `-beta.3` generation until `-beta.4` is deployed there, so wallets created on the mainnets are still `-beta.3`. |
+| Wallet version resolution | **Strict.** The wallet's generation selects the signature encoding and the ABI, so an installed implementation the SDK does not pin now throws `UnknownWalletVersionError` before anything is signed or sent. It used to be assumed to be the latest generation. `resolveWalletVersionStrict` and the `{ strict }` option are removed (`resolveWalletVersion` is the strict one). To operate an implementation of your own, such as a local anvil deployment, pass `declaredImplementations: [{ implementation, version }]` to `ShrincsFactoryClient` / `ShrincsWalletClient`. |
 
 ### Breaking changes in `0.3.0-beta.6`
 

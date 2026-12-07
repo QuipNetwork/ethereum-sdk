@@ -135,7 +135,6 @@ describe("SDK fork smoke: operate + upgrade a live V1.0.1-beta.3 wallet", () => 
       publicClient,
       walletClient,
       testClient,
-      deployer: owner,
       chain: base,
       factory: FACTORY,
     });

@@ -299,18 +299,18 @@ describe("SDK fork smoke: operate + upgrade a live V1.0.1-beta.2 wallet", () => 
   }, 120_000);
 
   it("3. UPGRADES the beta.2 wallet to this tree's implementation via the SDK, WITH migration", async () => {
-    // Deploy this tree's implementation (against a locally deployed hashsigs
-    // 0.4.0 verifier) and vet it as the live factory owner.
+    // Rehearse the -beta.4 rollout on the fork: verifier pair at its canonical
+    // addresses, this tree's implementation through CreateX, vetted as the live
+    // factory owner.
     const newImplementation = await deployAndVetCurrentImplementation({
       publicClient,
       walletClient,
       testClient,
-      deployer: owner,
       chain: base,
       factory: FACTORY,
     });
-    // The new implementation is NOT a pinned address, so the resolver treats it
-    // as the current (latest) surface.
+    // Deployed through CreateX with the live salt, so it IS the pinned -beta.4
+    // address and resolves as the current (latest) surface.
     expect(resolveWalletVersion(newImplementation).id).toBe("latest");
     expect(shrincsVerifier).toBeDefined();
 

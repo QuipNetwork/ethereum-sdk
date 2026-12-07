@@ -28,6 +28,7 @@ import {
 } from "../addresses.js";
 import { encodeInitPayload } from "../shrincsCodec.js";
 import { ShrincsFactoryClient } from "../shrincsFactoryClient.js";
+import { LATEST_WALLET_VERSION } from "../versions/index.js";
 import {
   ShrincsSigner,
   type ShrincsKeyPair,
@@ -278,8 +279,8 @@ describe("ShrincsFactoryClient.openShrincsWallet", () => {
     const publicClient = {
       getChainId: async () => CHAIN_ID,
       getCode: async () => "0x6000" as Hex,
-      // ERC-1967 slot read for wallet-version resolution: a non-beta.2 address
-      // padded to a slot word ⇒ resolves to the `latest` generation.
+      // ERC-1967 slot read for wallet-version resolution: IMPL, which the
+      // factory client declares as the `latest` generation below.
       getStorageAt: async () =>
         `0x${IMPL.slice(2).toLowerCase().padStart(64, "0")}` as Hex,
       multicall: async ({
@@ -304,6 +305,8 @@ describe("ShrincsFactoryClient.openShrincsWallet", () => {
       chainId: CHAIN_ID,
       factoryAddress: FACTORY,
       walletImplementation: IMPL,
+      // IMPL is not a pinned address: the caller names its generation.
+      declaredImplementations: [{ implementation: IMPL, version: LATEST_WALLET_VERSION }],
     });
     const keypair = {
       publicKeyCommitment: suppliedCommitment,

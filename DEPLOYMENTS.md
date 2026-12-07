@@ -75,6 +75,70 @@ caveat as the other chains; the hashes above were checked on-chain). The
 verifier receipts live in hashsigs-solidity's `broadcast/*/1/`; its
 `DEPLOYMENTS.md` "Chains deployed" rows still need the Ethereum entry.
 
+### `-beta.4` implementations (hashsigs-solidity 0.4.0) — NOT DEPLOYED; verifier pair live on the testnets
+
+The Shrincs implementations move to `V1.0.1-beta.4` for hashsigs-solidity
+0.4.0: the stateless signature is the fixed `PK ‖ PQ` layout instead of an ABI
+struct, and the wallet's ERC-1271 envelope shrinks to 29,358 bytes
+(INVARIANTS §19). Both implementations pin the new V5 verifier. The verifier is
+a constructor immutable and CREATE3 ignores constructor args, so the `-beta.3`
+addresses, which already hold code pinning the V4 verifier, cannot be reused:
+the generation takes new salts and new addresses. Storage is unchanged, so
+**both proxies keep their addresses**; `02_DeployShrincs` deploys the two new
+impls, vets the wallet impl (making it `latestWalletImpl`), and
+`upgradeToAndCall`s the paymaster proxy in place (the gate in
+`DeployShrincsBase` accepts `-beta.1`, `-beta.2` or `-beta.3` as the live
+predecessor). Existing wallets stay on their implementation until their owner
+upgrades.
+
+**Verifier pair** (hashsigs-solidity's own CreateX scripts, canonical operator
+`0xc68B…6A26`, built from hashsigs-solidity `b1e33c0` under its production
+profile; same addresses on every chain):
+
+| | `SHRINCS256sKeccak` | `SPHINCSPlusC256sKeccak` (stateless delegate) |
+|---|---|---|
+| Address | `0x650fE657d289F354352243100ae5d5c3cAe214B7` | `0xD0bADF4aF24f2CaF2AAf82a31c7296002CcD62e4` |
+| CREATE3 salt label | `QUIP:SHRINCS256sKeccak:V5.0` | `QUIP:SPHINCSPlusC256sKeccak:V4.0` |
+| Runtime codehash | `0x9c9dd934756e8a205417f75b0cda295d3da7b1a1c422dfeea598184cc9e2d48a` | `0xf85c8a48ba654fe1111a0a180f46d29918b640c7e0380898cbcc4c05560a8f70` |
+| `VERSION_TAG()` | `keccak256("quip.shrincs-verifier.v5")` | `keccak256("quip.sphincsplusc-verifier.v4")` |
+| `PROFILE_TAG()` | `keccak256("shrincs-256s-keccak")` | `keccak256("shrincs-256s-keccak")` |
+| Base Sepolia (84532), 2026-12-07 | tx `0xc330bfbbdde3b55febc14494c5db7c751a8d88a44e92643c35bf74888bbc85f6`, block 68729377 | tx `0x063b78dcbd4af192cbcb95e310ef684ab9d1bb532769d486e11a4897ea7b348e`, block 68729119 |
+| OP Sepolia (11155420), 2026-12-07 | tx `0x93a927199656a25f4e31f5bd06ef36efc795bfe2979481d32bcfac2d12b6b70a`, block 52432722 | tx `0xb92cb071c5c5b1a48571652dfe27471fcb24181ee6888d60fae56391aa5cb2d0`, block 52432688 |
+| Base mainnet (8453), Ethereum (1) | not deployed | not deployed |
+
+Addresses, codehashes and both tags were read back from both testnets on
+2026-12-07. `script/Constants.sol` pins all of it, and
+`DeployShrincsBase._requireExpectedVerifierScheme` refuses to deploy an
+implementation unless the code at both addresses matches the codehash,
+`VERSION_TAG()` and `PROFILE_TAG()` above. On Base mainnet and Ethereum the
+script therefore stops until hashsigs-solidity has deployed the pair there.
+
+**Implementations** (predicted with `make predict-addresses`; no chain holds
+them yet):
+
+| Contract | Salt preimage | Address |
+|---|---|---|
+| ShrincsWallet impl | `"QUIP:ShrincsWallet:Impl:V1.0.1-beta.4:" ‖ PROFILE_ID` | `0xF1d46c0D63d4b9E818000A08B8814256Ff6A7683` |
+| ShrincsPaymaster impl | `"QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.4:" ‖ PROFILE_ID` | `0x770032699296b77c1D5f6599aC5883D56864AA09` |
+
+The proxies (`WalletFactory` `0xA2B2F714…8cc8`, `ShrincsPaymaster`
+`0x430c8c89…5890`) and the WalletFactory impl do not move.
+
+**Rollout order.** Base Sepolia and OP Sepolia first (the operator still owns
+both factories and both paymaster proxies there; OP Sepolia's
+`latestWalletImpl` is still `-beta.2`). Base mainnet and Ethereum follow after
+testing, and differ in two ways: the verifier pair has to be deployed there
+first, and the WalletFactory is owned by the Safe
+`0x23995404D3BF1685072759DC2eAd9A193e3314F9` since 2026-11-12, so
+`vetImplementation` is a Safe transaction, not a step the operator key can
+broadcast.
+
+**Signature compatibility.** A `-beta.4` wallet rejects ABI-encoded stateless
+signatures, and a `-beta.3` or earlier wallet rejects the fixed layout. The SDK
+selects the encoding from the wallet's installed implementation address and
+refuses an implementation it does not know (`UnknownWalletVersionError`). An
+ERC-1271 signature issued before a wallet upgrades does not verify afterwards.
+
 ### `-beta.3` implementations (audit fixes) — PENDING: Base Sepolia first, then OP Sepolia and Base mainnet
 
 The Shrincs implementations move to `V1.0.1-beta.3` for the audit-fix

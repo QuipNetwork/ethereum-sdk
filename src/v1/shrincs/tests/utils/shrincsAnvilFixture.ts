@@ -31,8 +31,9 @@ import {
   createPublicClient,
   createWalletClient,
   createTestClient,
-  getAddress,
+  encodeDeployData,
   http,
+  parseAbi,
   parseEther,
 } from "viem";
 import { createAnvil, type Anvil } from "@viem/anvil";
@@ -49,7 +50,21 @@ import { shrincsPaymasterAbi } from "../../abi/ShrincsPaymaster.js";
 import { HASH_SUITE_KECCAK_256 } from "../../constants.js";
 import { publicKeyToAbi } from "../../shrincsCodec.js";
 import { type ShrincsPublicKey } from "../../types.js";
+import {
+  CANONICAL_OPERATOR,
+  CREATEX_ADDRESS,
+  LIVE_SALT_PREIMAGES,
+  senderGuardedRawSalt,
+} from "../../../internal/createxSalts.js";
+import {
+  SHRINCS_WALLET_BETA4_IMPLEMENTATION,
+  getShrincsAddresses,
+} from "../../addresses.js";
 import { ShrincsFactoryClient } from "../../shrincsFactoryClient.js";
+import {
+  LATEST_WALLET_VERSION,
+  type DeclaredWalletImplementation,
+} from "../../versions/index.js";
 import { ShrincsSigner } from "../../shrincsSigner.js";
 import { type ShrincsWalletClient } from "../../shrincsWalletClient.js";
 
@@ -72,12 +87,15 @@ export const SHRINCS_ANVIL_PORTS = {
   estimate: 8562,
 } as const;
 
-/// The SPHINCSPlusC verifier address compile-time pinned inside
-/// `SHRINCS256sKeccak` (dep `DEPLOYMENTS.md`, CREATE3 — same on every chain).
-/// The fixture places its runtime bytecode here; stateless verification
-/// reverts on empty code at this address. It moves with every verifier bump
-/// (hashsigs 0.4.0: "QUIP:SPHINCSPlusC256sKeccak:V4.0"); `assertVerifierPinMatches`
-/// fails the setup if it drifts from the built verifier.
+/// The hashsigs-solidity 0.4.0 verifier pair at its canonical CREATE3 addresses
+/// (dep `DEPLOYMENTS.md` — same on every chain; live on Base Sepolia and OP
+/// Sepolia). `SHRINCS256sKeccak` (`QUIP:SHRINCS256sKeccak:V5.0`) is the verifier
+/// both implementations pin; it delegates stateless verification to the
+/// SPHINCSPlusC sibling (`QUIP:SPHINCSPlusC256sKeccak:V4.0`) at an address fixed
+/// at compile time, and reverts on empty code there. Both move with every
+/// verifier bump; `assertVerifierPinMatches` fails the setup if the sibling pin
+/// drifts from the built verifier.
+export const SHRINCS_VERIFIER_V5: Address = getShrincsAddresses().ShrincsVerifier;
 export const SPHINCS_PLUS_C_SIBLING =
   "0xD0bADF4aF24f2CaF2AAf82a31c7296002CcD62e4" as const;
 
@@ -148,20 +166,12 @@ export async function setupShrincsAnvilStack(
   const paymasterArtifact = readForgeArtifact(
     "out/ShrincsPaymaster.sol/ShrincsPaymaster.json"
   );
-  const shrincsVerifierArtifact = readForgeArtifact(
-    "out/SHRINCS256sKeccak.sol/SHRINCS256sKeccak.json"
-  );
-  const sphincsSiblingArtifact = readForgeArtifact(
-    "out/SPHINCSPlusC256sKeccak.sol/SPHINCSPlusC256sKeccak.json"
-  );
   const entryPointFixture = JSON.parse(
     readFileSync(
       join(process.cwd(), "src/v1/tests/fixtures/entrypoint-v0.7.json"),
       "utf8"
     )
   ) as { deployedBytecode: Hex };
-
-  assertVerifierPinMatches(shrincsVerifierArtifact);
 
   const anvil = createAnvil({ port: opts.port });
   await anvil.start();
@@ -188,24 +198,8 @@ export async function setupShrincsAnvilStack(
     bytecode: entryPointFixture.deployedBytecode,
   });
 
-  // SPHINCSPlusC sibling runtime code at its compile-time-pinned address
-  // (constructor-free + storage-free, so placing runtime code is exact),
-  // then the SHRINCS verifier that delegates its stateless half to it.
-  await testClient.setCode({
-    address: SPHINCS_PLUS_C_SIBLING,
-    bytecode: sphincsSiblingArtifact.deployedBytecode.object as Hex,
-  });
-  const verifierHash = await walletClient.deployContract({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    abi: shrincsVerifierArtifact.abi as any,
-    bytecode: shrincsVerifierArtifact.bytecode.object as Hex,
-    account,
-    chain: foundry,
-  });
-  const verifierReceipt = await publicClient.waitForTransactionReceipt({
-    hash: verifierHash,
-  });
-  const shrincsVerifier = verifierReceipt.contractAddress!;
+  // The hashsigs verifier pair at its canonical addresses.
+  const shrincsVerifier = await placeVerifierPair(testClient);
 
   // 1. WalletFactory: UUPS impl + ERC-1967 proxy + initialize. The PROXY
   // address is the factory identity wallets bake in.
@@ -297,6 +291,28 @@ export async function stopShrincsAnvilStack(
   await stack.anvil.stop().catch(() => {});
 }
 
+/// Place the built verifier pair at its canonical addresses. Both contracts are
+/// constructor-free, storage-free and immutable-free, so their runtime code is
+/// exact wherever it sits. This mirrors a chain where hashsigs-solidity has
+/// already deployed the pair — the precondition `02_DeployShrincs` enforces.
+export async function placeVerifierPair(testClient: TestClient): Promise<Address> {
+  const verifierArtifact = readForgeArtifact(
+    "out/SHRINCS256sKeccak.sol/SHRINCS256sKeccak.json"
+  );
+  assertVerifierPinMatches(verifierArtifact);
+  await testClient.setCode({
+    address: SPHINCS_PLUS_C_SIBLING,
+    bytecode: readForgeArtifact(
+      "out/SPHINCSPlusC256sKeccak.sol/SPHINCSPlusC256sKeccak.json"
+    ).deployedBytecode.object as Hex,
+  });
+  await testClient.setCode({
+    address: SHRINCS_VERIFIER_V5,
+    bytecode: verifierArtifact.deployedBytecode.object as Hex,
+  });
+  return SHRINCS_VERIFIER_V5;
+}
+
 // ─── Signer + factory client helpers ────────────────────────────────
 
 /// Construct a `ShrincsSigner` from a 32-byte quantum secret filled with
@@ -318,7 +334,19 @@ export function makeShrincsFactoryClient(
     chainId: foundry.id,
     factoryAddress: stack.factoryAddress,
     walletImplementation: stack.shrincsWalletImpl,
+    declaredImplementations: stackDeclaredImplementations(stack),
   });
+}
+
+/// The stack's wallet implementation is this tree's build at an anvil address
+/// the SDK does not pin, so every client operating a stack wallet declares it as
+/// the generation the SDK is compiled against.
+export function stackDeclaredImplementations(
+  stack: ShrincsAnvilStack
+): readonly DeclaredWalletImplementation[] {
+  return [
+    { implementation: stack.shrincsWalletImpl, version: LATEST_WALLET_VERSION },
+  ];
 }
 
 // ─── Fresh wallet ───────────────────────────────────────────────────
@@ -468,66 +496,75 @@ export async function deployFreshPaymasterProxy(
 
 // ─── Fork helper ────────────────────────────────────────────────────
 
-/// On a FORK of a live chain: deploy this tree's ShrincsWallet implementation
-/// and vet it on the live factory (impersonating the factory owner).
-///
-/// The live pinned verifier is the pre-0.4.0 build and only understands the ABI
-/// stateless envelope, so the new implementation cannot use it. Until the
-/// hashsigs 0.4.0 pair is deployed, the verifier is deployed here and its
-/// SPHINCSPlusC sibling's code is placed at the address the verifier pins.
+/// On a FORK of a live chain: rehearse the `-beta.4` rollout. The verifier pair
+/// is placed at its canonical addresses (it is not live on the mainnets yet),
+/// then this tree's ShrincsWallet implementation is deployed THROUGH CreateX as
+/// the canonical operator with the live salt — exactly what `02_DeployShrincs`
+/// broadcasts — so it lands at the pinned `-beta.4` address and the SDK
+/// recognizes it without any declaration. Finally it is vetted on the live
+/// factory (impersonating the factory owner).
 export async function deployAndVetCurrentImplementation(params: {
   publicClient: PublicClient;
   walletClient: WalletClient;
   testClient: TestClient;
-  deployer: PrivateKeyAccount;
   chain: Chain;
   factory: Address;
 }): Promise<Address> {
-  const { publicClient, walletClient, testClient, deployer, chain, factory } = params;
-  const deploy = async (artifactPath: string, args?: readonly unknown[]) => {
-    const artifact = readForgeArtifact(artifactPath);
-    const receipt = await publicClient.waitForTransactionReceipt({
-      hash: await walletClient.deployContract({
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        abi: artifact.abi as any,
-        bytecode: artifact.bytecode.object as Hex,
-        args,
-        account: deployer,
-        chain,
-      }),
-    });
-    return getAddress(receipt.contractAddress as Address);
+  const { publicClient, walletClient, testClient, chain, factory } = params;
+  const impersonated = async (who: Address, send: () => Promise<Hex>) => {
+    await testClient.impersonateAccount({ address: who });
+    await testClient.setBalance({ address: who, value: parseEther("10") });
+    await publicClient.waitForTransactionReceipt({ hash: await send() });
+    await testClient.stopImpersonatingAccount({ address: who });
   };
 
-  await testClient.setCode({
-    address: SPHINCS_PLUS_C_SIBLING,
-    bytecode: readForgeArtifact(
-      "out/SPHINCSPlusC256sKeccak.sol/SPHINCSPlusC256sKeccak.json"
-    ).deployedBytecode.object as Hex,
+  const verifier = await placeVerifierPair(testClient);
+  const artifact = readForgeArtifact("out/ShrincsWallet.sol/ShrincsWallet.json");
+  const initCode = encodeDeployData({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    abi: artifact.abi as any,
+    bytecode: artifact.bytecode.object as Hex,
+    args: [factory, verifier],
   });
-  const verifier = await deploy("out/SHRINCS256sKeccak.sol/SHRINCS256sKeccak.json");
-  const implementation = await deploy("out/ShrincsWallet.sol/ShrincsWallet.json", [
-    factory,
-    verifier,
-  ]);
+  await impersonated(CANONICAL_OPERATOR, () =>
+    walletClient.writeContract({
+      chain,
+      address: CREATEX_ADDRESS,
+      abi: parseAbi([
+        "function deployCreate3(bytes32 salt, bytes initCode) payable returns (address)",
+      ]),
+      functionName: "deployCreate3",
+      args: [
+        senderGuardedRawSalt(
+          CANONICAL_OPERATOR,
+          LIVE_SALT_PREIMAGES.ShrincsWalletImplementation
+        ),
+        initCode,
+      ],
+      account: CANONICAL_OPERATOR,
+    })
+  );
+  const implementation = SHRINCS_WALLET_BETA4_IMPLEMENTATION;
+  if (!(await publicClient.getCode({ address: implementation }))) {
+    throw new Error(
+      `CreateX deploy did not land at the pinned -beta.4 address ${implementation}`
+    );
+  }
 
   const factoryOwner = (await publicClient.readContract({
     address: factory,
     abi: walletFactoryAbi,
     functionName: "owner",
   })) as Address;
-  await testClient.impersonateAccount({ address: factoryOwner });
-  await testClient.setBalance({ address: factoryOwner, value: parseEther("10") });
-  await publicClient.waitForTransactionReceipt({
-    hash: await walletClient.writeContract({
+  await impersonated(factoryOwner, () =>
+    walletClient.writeContract({
       chain,
       address: factory,
       abi: walletFactoryAbi,
       functionName: "vetImplementation",
       args: [implementation],
       account: factoryOwner,
-    }),
-  });
-  await testClient.stopImpersonatingAccount({ address: factoryOwner });
+    })
+  );
   return implementation;
 }

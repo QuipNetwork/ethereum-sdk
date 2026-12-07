@@ -117,6 +117,7 @@ import {
   type StatelessSignature,
 } from "./types.js";
 import {
+  type DeclaredWalletImplementation,
   type WalletVersionDescriptor,
   resolveWalletVersionFromChain,
 } from "./versions/index.js";
@@ -319,19 +320,29 @@ export interface ShrincsWalletClientParams {
   derivationIndex?: number;
   chainId: number;
   account: Address;
+  /// Generations of implementations this SDK build does not pin (a local or
+  /// pre-release deployment). Without a declaration, a wallet on an unpinned
+  /// implementation fails with `UnknownWalletVersionError` — see `versions/`.
+  declaredImplementations?: readonly DeclaredWalletImplementation[];
 }
 
 export async function fetchShrincsWalletState(
   publicClient: PublicClient,
   walletAddress: Address,
-  version?: WalletVersionDescriptor
+  version?: WalletVersionDescriptor,
+  declaredImplementations: readonly DeclaredWalletImplementation[] = []
 ): Promise<ShrincsWalletState> {
   // Resolve the wallet's deployed generation so reads use the RIGHT ABI + getter
   // names. A V1.0.1-beta.2 wallet exposes `getErc1271Commitment`, not the later
   // `getErc1271PublicKeyCommitment`; reading the wrong name reverts and would
   // otherwise make EVERY operation (upgrade included) fail against beta.2.
   const resolved =
-    version ?? (await resolveWalletVersionFromChain(publicClient, walletAddress));
+    version ??
+    (await resolveWalletVersionFromChain(
+      publicClient,
+      walletAddress,
+      declaredImplementations
+    ));
   const erc1271CommitmentGetter = resolved.quirks.erc1271CommitmentGetter;
   const fns = [
     "owner",
@@ -393,6 +404,7 @@ export class ShrincsWalletClient {
   private readonly walletClient: WalletClient;
   private readonly signer?: ShrincsSigner;
   private readonly keypair?: ShrincsKeyPair;
+  private readonly declaredImplementations: readonly DeclaredWalletImplementation[];
   /// Memoized deployed generation of this wallet (see `resolveVersion`).
   private walletVersion?: WalletVersionDescriptor;
   /// Per-instance record of leaves already handed out for signing this session,
@@ -416,6 +428,7 @@ export class ShrincsWalletClient {
     this.derivationIndex = params.derivationIndex;
     this.chainId = params.chainId;
     this.account = params.account;
+    this.declaredImplementations = params.declaredImplementations ?? [];
   }
 
   /*  ── reads ───────────────────────────────────────────────────────────  */
@@ -430,13 +443,16 @@ export class ShrincsWalletClient {
   }
 
   /// The wallet's deployed generation, resolved once (from its installed
-  /// implementation) and memoized. Selects the version-correct ABI + getter
-  /// names so the SDK keeps operating and UPGRADING older on-chain wallets.
+  /// implementation) and memoized. Selects the version-correct ABI, getter
+  /// names and signature encoding so the SDK keeps operating and UPGRADING
+  /// older on-chain wallets. Throws `UnknownWalletVersionError` for an
+  /// implementation that is neither pinned nor declared.
   async resolveVersion(): Promise<WalletVersionDescriptor> {
     if (!this.walletVersion) {
       this.walletVersion = await resolveWalletVersionFromChain(
         this.publicClient,
-        this.walletAddress
+        this.walletAddress,
+        this.declaredImplementations
       );
     }
     return this.walletVersion;

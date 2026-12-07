@@ -34,6 +34,15 @@ import { UnsupportedNetworkError } from "../errors.js";
 // formula — the failures that put contracts at unpublished addresses.
 const PUBLISHED = {
   WalletFactory: "0xA2B2F71456a799FCf4EF7A3111c4B96b3e928cc8",
+  ShrincsWalletImplementation: "0xF1d46c0D63d4b9E818000A08B8814256Ff6A7683",
+  ShrincsPaymaster: "0x430c8c89492E3541e141148Dd7a7D6dD432e5890",
+  ShrincsPaymasterImpl: "0x770032699296b77c1D5f6599aC5883D56864AA09",
+  ShrincsVerifier: "0x650fE657d289F354352243100ae5d5c3cAe214B7",
+} as const;
+
+// The `-beta.3` generation Base mainnet and Ethereum run until the V5 verifier
+// pair and the `-beta.4` implementations are deployed there.
+const PUBLISHED_BETA3 = {
   ShrincsWalletImplementation: "0xc4E4652898bB12C4f0Ba9083829689B1963135E7",
   ShrincsPaymaster: "0x430c8c89492E3541e141148Dd7a7D6dD432e5890",
   ShrincsPaymasterImpl: "0xAd31002F1a0ea4A1DbBA827b1eF0f15e9FF86Ca4",
@@ -74,13 +83,26 @@ describe("shrincs addresses", () => {
     }
   });
 
-  it("getShrincsAddresses returns the default entry for every supported chain", () => {
-    // The Shrincs contracts share one CREATE3-deterministic address set across
-    // every supported chain, so each resolves to the same `default` entry.
-    expect(getShrincsAddresses(1)).toEqual(NETWORK_ADDRESSES.default); // mainnet
-    expect(getShrincsAddresses(8453)).toEqual(NETWORK_ADDRESSES.default); // Base
+  it("getShrincsAddresses returns the default entry for chains on the current generation", () => {
+    // The Shrincs contracts share one CREATE3-deterministic address set, so a
+    // chain without an entry of its own resolves to `default`.
+    expect(getShrincsAddresses(84532)).toEqual(NETWORK_ADDRESSES.default); // Base Sepolia
+    expect(getShrincsAddresses(11155420)).toEqual(NETWORK_ADDRESSES.default); // OP Sepolia
     expect(getShrincsAddresses(777)).toEqual(NETWORK_ADDRESSES.default); // MIDL testnet
     expect(getShrincsAddresses()).toEqual(NETWORK_ADDRESSES.default);
+  });
+
+  it("Base mainnet and Ethereum stay on the beta.3 generation until beta.4 lands there", () => {
+    // The V5 verifier pair is not deployed on either mainnet, so creating a
+    // wallet there against the default (beta.4) implementation would fail.
+    for (const chainId of [1, 8453]) {
+      const a = getShrincsAddresses(chainId);
+      expect(a.EntryPoint).toBe(CANONICAL_ENTRYPOINT_V07);
+      expect(a.ShrincsWalletImplementation).toBe(PUBLISHED_BETA3.ShrincsWalletImplementation);
+      expect(a.ShrincsPaymaster).toBe(PUBLISHED_BETA3.ShrincsPaymaster);
+      expect(a.ShrincsPaymasterImpl).toBe(PUBLISHED_BETA3.ShrincsPaymasterImpl);
+      expect(a.ShrincsVerifier).toBe(PUBLISHED_BETA3.ShrincsVerifier);
+    }
   });
 
   it("getShrincsAddresses throws UnsupportedNetworkError for unknown chain ids", () => {

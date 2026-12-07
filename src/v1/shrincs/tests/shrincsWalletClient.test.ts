@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  getAddress,
   type Address,
   type Hex,
   type LocalAccount,
@@ -28,9 +29,13 @@ import {
   ZeroAddressOwnerError,
   StatefulTreeSpentError,
   StatelessTreeSpentError,
+  UnknownWalletVersionError,
   UnsupportedByWalletVersionError,
 } from "../errors.js";
-import { SHRINCS_WALLET_BETA2_IMPLEMENTATION } from "../addresses.js";
+import {
+  SHRINCS_WALLET_BETA2_IMPLEMENTATION,
+  SHRINCS_WALLET_BETA4_IMPLEMENTATION,
+} from "../addresses.js";
 import { encodeInitPayload } from "../shrincsCodec.js";
 import { ShrincsSigner, type ShrincsKeyPair } from "../shrincsSigner.js";
 import {
@@ -38,6 +43,10 @@ import {
   signOwnershipAcceptance,
   type OwnershipAcceptance,
 } from "../shrincsWalletClient.js";
+import {
+  LATEST_WALLET_VERSION,
+  type DeclaredWalletImplementation,
+} from "../versions/index.js";
 import { type PackedUserOperation } from "../../userOpCodec.js";
 
 const WALLET = "0x5B38Da6a701c568545dCfcB03FcB875f56beddC4" as Address;
@@ -62,11 +71,15 @@ let freshKey: ShrincsKeyPair;
 let freshErc1271Key: ShrincsKeyPair;
 let signer: ShrincsSigner;
 
-// A non-beta.2 implementation address, padded to a full ERC-1967 slot word, so
-// the version resolver reads these mock wallets as the `latest` generation
-// (whose ABI matches the current-getter names `walletRead` returns).
-const LATEST_IMPL_SLOT =
-  "0x00000000000000000000000000000000000000000000000000000000c0de1a7e" as Hex;
+const slotWord = (implementation: Address): Hex =>
+  `0x${implementation.slice(2).toLowerCase().padStart(64, "0")}` as Hex;
+
+// The pinned beta.4 implementation as an ERC-1967 slot word, so the version
+// resolver reads these mock wallets as the `latest` generation (whose ABI
+// matches the current-getter names `walletRead` returns).
+const LATEST_IMPL_SLOT = slotWord(SHRINCS_WALLET_BETA4_IMPLEMENTATION);
+// An implementation this SDK build does not pin.
+const UNPINNED_IMPL = "0x00000000000000000000000000000000c0DE1A7e" as Address;
 
 beforeAll(async () => {
   signer = await ShrincsSigner.create(new TextEncoder().encode("any master (hd seed padding)"));
@@ -728,7 +741,11 @@ describe("ShrincsWalletClient transferOwnership acceptance", () => {
   const sendOpts = { gas: 100_000n, skipPreflightChecks: true } as const;
 
   /// A write-capable client that records the args handed to `writeContract`.
-  function makeCapturingClient(overrides: Record<string, unknown> = {}, slot: Hex = LATEST_IMPL_SLOT): {
+  function makeCapturingClient(
+    overrides: Record<string, unknown> = {},
+    slot: Hex = LATEST_IMPL_SLOT,
+    declaredImplementations?: readonly DeclaredWalletImplementation[]
+  ): {
     client: ShrincsWalletClient;
     captured: () => { functionName: string; args: readonly unknown[]; abi: readonly unknown[] } | undefined;
   } {
@@ -760,6 +777,7 @@ describe("ShrincsWalletClient transferOwnership acceptance", () => {
       commitment: seed("vault"),
       chainId: CHAIN_ID,
       account: ACCOUNT,
+      declaredImplementations,
     });
     return { client, captured: () => call };
   }
@@ -818,6 +836,55 @@ describe("ShrincsWalletClient transferOwnership acceptance", () => {
       (e) => e.type === "function" && e.name === "transferOwnership" && (e.inputs?.length ?? 0) === 5
     );
     expect(legacyEntry).toBeDefined();
+  });
+
+  // The generation picks the stateless signature encoding and the ABI. On an
+  // implementation the SDK does not pin, every path that would submit a
+  // stateless signature must stop before anything is signed or sent.
+  describe("on an implementation the SDK does not pin", () => {
+    const unpinned = () =>
+      makeCapturingClient({ getErc1271PublicKeyCommitment: keypair.publicKeyCommitment }, slotWord(UNPINNED_IMPL));
+
+    it("resolveVersion rejects it instead of assuming the latest generation", async () => {
+      const err = await unpinned().client.resolveVersion().then(
+        () => undefined,
+        (e: unknown) => e
+      );
+      expect(err).toBeInstanceOf(UnknownWalletVersionError);
+      expect((err as UnknownWalletVersionError).implementation).toBe(getAddress(UNPINNED_IMPL));
+    });
+
+    it("transferOwnership refuses before submitting", async () => {
+      const { client, captured } = unpinned();
+      await expect(client.transferOwnership(await accepted(), sendOpts)).rejects.toThrow(
+        UnknownWalletVersionError
+      );
+      expect(captured()).toBeUndefined();
+    });
+
+    it("recoverWallet refuses before submitting", async () => {
+      const { client, captured } = unpinned();
+      await expect(client.recoverWallet({ nextKey: freshKey.publicKey }, sendOpts)).rejects.toThrow(
+        UnknownWalletVersionError
+      );
+      expect(captured()).toBeUndefined();
+    });
+
+    it("signErc1271 refuses to produce a signature", async () => {
+      const { client } = unpinned();
+      await expect(
+        client.signErc1271({ hash: ZERO32, erc1271KeyPair: keypair, owner: localAccount(ACCOUNT) })
+      ).rejects.toThrow(UnknownWalletVersionError);
+    });
+
+    it("operates it once the caller declares its generation", async () => {
+      const { client, captured } = makeCapturingClient({}, slotWord(UNPINNED_IMPL), [
+        { implementation: UNPINNED_IMPL, version: LATEST_WALLET_VERSION },
+      ]);
+      expect(await client.resolveVersion()).toBe(LATEST_WALLET_VERSION);
+      await client.transferOwnership(await accepted(), sendOpts);
+      expect(captured()?.args).toHaveLength(7);
+    });
   });
 
   it("rejects a missing acceptance before spending anything", async () => {

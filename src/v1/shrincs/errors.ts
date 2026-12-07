@@ -538,15 +538,16 @@ export class ZeroErc1271CommitmentError extends QuipError {
 }
 
 /// A wallet's installed implementation address is not a generation this SDK
-/// build knows how to talk to. Thrown only by the STRICT version resolver; the
-/// lenient default treats an unrecognized implementation as the `latest`
-/// surface the SDK was compiled against.
+/// build knows how to talk to. The generation selects the signature encoding
+/// and the ABI, so the SDK refuses rather than guess: nothing is signed or
+/// submitted. Upgrade the SDK, or — for an implementation of your own — declare
+/// its generation with `declaredImplementations`.
 export class UnknownWalletVersionError extends QuipError {
   readonly implementation: Hex;
   constructor(implementation: Hex, opts?: QuipErrorOptions) {
     super(
       "SHRINCS_UNKNOWN_WALLET_VERSION",
-      `installed implementation ${implementation} matches no known ShrincsWallet generation`,
+      `installed implementation ${implementation} matches no ShrincsWallet generation this SDK build knows; upgrade the SDK or declare the implementation's generation`,
       opts
     );
     this.implementation = implementation;

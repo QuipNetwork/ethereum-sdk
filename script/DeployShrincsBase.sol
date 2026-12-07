@@ -5,6 +5,10 @@ import {console} from "forge-std-1.14.0/Script.sol";
 import {ERC1967Proxy} from "@openzeppelin-contracts-5.6.1/proxy/ERC1967/ERC1967Proxy.sol";
 import {SHRINCS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS.sol";
 import {SHRINCS256sKeccak} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS256sKeccak.sol";
+// prettier-ignore
+import {
+    SPHINCSPlusC256sKeccak
+} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SPHINCSPlusC256sKeccak.sol";
 import {ShrincsPaymaster} from "../contracts/ShrincsPaymaster.sol";
 import {HashSuite} from "shrincs-hash/HashSuite.sol";
 import {SHRINCSParams} from "shrincs-profile/SHRINCSParams.sol";
@@ -39,17 +43,57 @@ interface IShrincsIdentity {
  *      needs a new salt on chains that already hold the prior deploys).
  */
 abstract contract DeployShrincsBase is DeployHelpers, CreateXHelpers {
-    /// The pinned verifier address must actually host the scheme the impls
-    /// (and the salts in `DeployConstants`) were built for: read the deployed
-    /// verifier's constant `PROFILE_TAG()` and require it to match this
-    /// build's profile.
+    /// The pinned verifier address must actually host the verifier the impls
+    /// (and the salts in `DeployConstants`) were built for. The impls bake the
+    /// address in as an immutable, so this is the last point at which wrong code
+    /// behind it can be caught. Checked for the verifier AND for the SPHINCSPlusC
+    /// sibling it delegates stateless verification to:
+    ///  - runtime codehash: the exact published artifact, nothing else;
+    ///  - `VERSION_TAG()`: the signature-format generation (v5 reads the fixed
+    ///    stateless layout, v4 the ABI one — same selector, different bytes);
+    ///  - `PROFILE_TAG()`: the parameter set this build's profile was compiled for.
     function _requireExpectedVerifierScheme() internal view {
-        _requireExists(DeployConstants.SHRINCS_EXTERNAL_VERIFIER, "SHRINCS256sKeccak");
+        address verifier = DeployConstants.SHRINCS_EXTERNAL_VERIFIER;
+        address sibling = DeployConstants.SPHINCS_PLUS_C_VERIFIER;
+        (bytes32 verifierCodehash, bytes32 siblingCodehash) = _pinnedVerifierCodehashes();
+
+        _requireExists(verifier, "SHRINCS256sKeccak");
+        require(verifier.codehash == verifierCodehash, "SHRINCS verifier codehash mismatch");
         require(
-            SHRINCS256sKeccak(DeployConstants.SHRINCS_EXTERNAL_VERIFIER).PROFILE_TAG()
-                == SHRINCSParams.PROFILE_ID,
+            SHRINCS256sKeccak(verifier).VERSION_TAG()
+                == DeployConstants.SHRINCS_EXTERNAL_VERIFIER_VERSION_TAG,
+            "SHRINCS verifier version mismatch"
+        );
+        require(
+            SHRINCS256sKeccak(verifier).PROFILE_TAG() == SHRINCSParams.PROFILE_ID,
             "SHRINCS verifier scheme mismatch"
         );
+
+        _requireExists(sibling, "SPHINCSPlusC256sKeccak");
+        require(sibling.codehash == siblingCodehash, "SPHINCSPlusC verifier codehash mismatch");
+        require(
+            SPHINCSPlusC256sKeccak(sibling).VERSION_TAG()
+                == DeployConstants.SPHINCS_PLUS_C_VERIFIER_VERSION_TAG,
+            "SPHINCSPlusC verifier version mismatch"
+        );
+        require(
+            SPHINCSPlusC256sKeccak(sibling).PROFILE_TAG() == SHRINCSParams.PROFILE_ID,
+            "SPHINCSPlusC verifier scheme mismatch"
+        );
+    }
+
+    /// The runtime codehashes `_requireExpectedVerifierScheme` holds the pair to.
+    /// Virtual ONLY so the deploy tests, which can place nothing but a local
+    /// rebuild at the pinned addresses, can name that rebuild's codehashes; every
+    /// script entrypoint uses the published production-profile pins.
+    function _pinnedVerifierCodehashes()
+        internal
+        view
+        virtual
+        returns (bytes32 verifierCodehash, bytes32 siblingCodehash)
+    {
+        verifierCodehash = DeployConstants.SHRINCS_EXTERNAL_VERIFIER_CODEHASH;
+        siblingCodehash = DeployConstants.SPHINCS_PLUS_C_VERIFIER_CODEHASH;
     }
 
     /// Verifier-key parameters the ShrincsPaymaster bakes in at `initialize`. The
@@ -161,7 +205,7 @@ abstract contract DeployShrincsBase is DeployHelpers, CreateXHelpers {
         // The upgrade is direction-blind on its own — it would move the proxy to
         // whatever impl the CHECKOUT BEING RUN builds — so it is gated twice:
         //  1. `current` must be a predecessor this build knows (the retired
-        //     `-beta.1` / `-beta.2` impls). Re-running an older checkout against
+        //     `-beta.1` / `-beta.2` / `-beta.3` impls). Re-running an older checkout against
         //     an upgraded proxy therefore reverts instead of silently
         //     downgrading it.
         //  2. `_authorizeUpgrade` is `onlyOwner`. The paymaster owner is meant to
@@ -174,7 +218,8 @@ abstract contract DeployShrincsBase is DeployHelpers, CreateXHelpers {
             require(current != address(0), "ShrincsPaymaster proxy: not an ERC-1967 proxy");
             require(
                 current == DeployConstants.RETIRED_SHRINCS_PAYMASTER_IMPL_BETA1
-                    || current == DeployConstants.RETIRED_SHRINCS_PAYMASTER_IMPL_BETA2,
+                    || current == DeployConstants.RETIRED_SHRINCS_PAYMASTER_IMPL_BETA2
+                    || current == DeployConstants.RETIRED_SHRINCS_PAYMASTER_IMPL_BETA3,
                 "ShrincsPaymaster proxy: live impl is neither this build nor a known predecessor"
             );
             address proxyOwner = ShrincsPaymaster(payable(proxy)).owner();

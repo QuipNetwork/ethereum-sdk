@@ -54,18 +54,42 @@ library DeployConstants {
     ///   FOUNDRY_PROFILE=production forge script script/DeploySHRINCS256sKeccak.s.sol ...
     /// (full commands in the dep's `DEPLOYMENTS.md`).
     ///
-    /// This is the V4 verifier (`QUIP:SHRINCS256sKeccak:V4.0`, hashsigs-solidity
-    /// MR !26 — raw ERC-7913 signatures bound to the full public-key commitment)
-    /// with its stateless delegate `QUIP:SPHINCSPlusC256sKeccak:V3.0` at
-    /// `0xe52707C5D76E2F7c3314cF3dcc340eB9BbAE3864`. Live on Base Sepolia
-    /// (84532) and OP Sepolia (11155420) since 2026-08-27 — runtime codehashes
-    /// match the dep's DEPLOYMENTS.md (`0xe9319929…` / `0xe8d1cd07…`); not yet
-    /// on Base mainnet, where `02_DeployShrincs` refuses to broadcast until
-    /// hashsigs-solidity has deployed the pair. The previous (V2) pair, live on
-    /// all three chains, is `0xE6F2970bA30d59e8288b7007bA755828372457c3` +
-    /// `0x97B3726F44e3B7521199CE4e0fC160A32A597d31`; see DEPLOYMENTS.md.
+    /// This is the V5 verifier (`QUIP:SHRINCS256sKeccak:V5.0`, hashsigs-solidity
+    /// 0.4.0 — the stateless signature is the fixed `PK ‖ PQ` layout, no ABI
+    /// encoding) with its stateless delegate `QUIP:SPHINCSPlusC256sKeccak:V4.0`
+    /// (`SPHINCS_PLUS_C_VERIFIER` below). Live on Base Sepolia (84532) and OP
+    /// Sepolia (11155420) since 2026-12-07, built from hashsigs-solidity
+    /// `b1e33c0` under its production profile; NOT yet on Base mainnet or
+    /// Ethereum, where `02_DeployShrincs` refuses to broadcast until
+    /// hashsigs-solidity has deployed the pair. The previous pair (V4
+    /// `0xF2f9E6D692da41b089c3c261c41509669eEc5567` + V3 sibling
+    /// `0xe52707C5D76E2F7c3314cF3dcc340eB9BbAE3864`) accepts only the ABI-encoded
+    /// stateless signature and is what every `-beta.3` and earlier implementation
+    /// pins; see DEPLOYMENTS.md.
     address internal constant SHRINCS_EXTERNAL_VERIFIER =
-        0xF2f9E6D692da41b089c3c261c41509669eEc5567;
+        0x650fE657d289F354352243100ae5d5c3cAe214B7;
+
+    /// The identity the pinned verifier must present on chain, from
+    /// hashsigs-solidity's `DEPLOYMENTS.md`. `DeployShrincsBase
+    /// ._requireExpectedVerifierScheme` checks all of it before any
+    /// implementation is deployed: an address alone says nothing about the code
+    /// behind it. The codehash is the production-profile runtime codehash, so a
+    /// local rebuild under this repo's profile does not reproduce it.
+    bytes32 internal constant SHRINCS_EXTERNAL_VERIFIER_CODEHASH =
+        0x9c9dd934756e8a205417f75b0cda295d3da7b1a1c422dfeea598184cc9e2d48a;
+    bytes32 internal constant SHRINCS_EXTERNAL_VERIFIER_VERSION_TAG =
+        keccak256("quip.shrincs-verifier.v5");
+
+    /// The SPHINCSPlusC sibling the verifier delegates stateless verification to.
+    /// The verifier pins this address at compile time; it is repeated here so the
+    /// deploy can check the sibling's own identity (`verifyStateless` reverts on
+    /// empty sibling code, and wrong sibling code is a silent wrong verdict).
+    address internal constant SPHINCS_PLUS_C_VERIFIER =
+        0xD0bADF4aF24f2CaF2AAf82a31c7296002CcD62e4;
+    bytes32 internal constant SPHINCS_PLUS_C_VERIFIER_CODEHASH =
+        0xf85c8a48ba654fe1111a0a180f46d29918b640c7e0380898cbcc4c05560a8f70;
+    bytes32 internal constant SPHINCS_PLUS_C_VERIFIER_VERSION_TAG =
+        keccak256("quip.sphincsplusc-verifier.v4");
 
     // ── Versions ─────────────────────────────────────────────────────
     //
@@ -119,9 +143,18 @@ library DeployConstants {
     // length instead of codehash) but is NOT rolled here: the deploy has no
     // in-place path for the factory proxy, and the old check still vets the
     // new wallet impl. Its impl salt stays at `-beta.1`.
+    //
+    // `-beta.4` (Shrincs impls only): the hashsigs-solidity 0.4.0 generation.
+    // Both impls pin the V5 verifier (SHRINCS_EXTERNAL_VERIFIER above), and the
+    // wallet's stateless signatures and ERC-1271 envelope move to the fixed
+    // layout (INVARIANTS §19). The verifier is a constructor immutable and
+    // CREATE3 ignores constructor args, so an impl pinning a different verifier
+    // MUST take a new salt: the `-beta.3` addresses already hold code pinning
+    // the V4 verifier on every chain. Storage is unchanged, so the proxies stay
+    // put and `02_DeployShrincs` upgrades the paymaster proxy in place.
 
     string internal constant PROXY_VERSION = "V1.0.1";
-    string internal constant IMPL_VERSION = "V1.0.1-beta.3";
+    string internal constant IMPL_VERSION = "V1.0.1-beta.4";
 
     /// The retired ShrincsPaymaster implementations — the ONLY implementations
     /// `02_DeployShrincs` is allowed to upgrade the paymaster proxy away from.
@@ -131,7 +164,7 @@ library DeployConstants {
     /// nor one of these is unknown to this build, so the deploy refuses rather
     /// than overwrite it (re-running an older checkout would otherwise
     /// downgrade a live proxy). Add a predecessor here — never widen the check
-    /// — when a later generation supersedes `-beta.3`.
+    /// — when a later generation supersedes `-beta.4`.
     ///
     /// `-beta.1`: superseded 2026-08-28; no chain still runs it (testnets were
     /// upgraded in place, Base mainnet landed fresh at `-beta.2`). Kept so a
@@ -142,6 +175,10 @@ library DeployConstants {
     /// Sepolia, OP Sepolia) delegates to before the `-beta.3` upgrade.
     address internal constant RETIRED_SHRINCS_PAYMASTER_IMPL_BETA2 =
         0x5E4E4003118a0F8825494D76E86Db2ed654992d2;
+    /// `-beta.3`: the impl the Base mainnet, Ethereum and Base Sepolia paymaster
+    /// proxies delegate to before the `-beta.4` upgrade. It pins the V4 verifier.
+    address internal constant RETIRED_SHRINCS_PAYMASTER_IMPL_BETA3 =
+        0xAd31002F1a0ea4A1DbBA827b1eF0f15e9FF86Ca4;
 
     // ── Salt preimages (sender-guarded CreateX CREATE3) ──────────────
     // The deployed address is a function of (CreateX, DEPLOY_OPERATOR,
@@ -165,12 +202,12 @@ library DeployConstants {
     /// version bump. `DeployShrincsBase._requireExpectedVerifierScheme`
     /// cross-checks the live verifier at deploy time.
     function shrincsWalletSalt() internal pure returns (bytes memory) {
-        return abi.encodePacked("QUIP:ShrincsWallet:Impl:V1.0.1-beta.3:", SHRINCSParams.PROFILE_ID);
+        return abi.encodePacked("QUIP:ShrincsWallet:Impl:V1.0.1-beta.4:", SHRINCSParams.PROFILE_ID);
     }
 
     function shrincsPaymasterImplSalt() internal pure returns (bytes memory) {
         return abi.encodePacked(
-            "QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.3:", SHRINCSParams.PROFILE_ID
+            "QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.4:", SHRINCSParams.PROFILE_ID
         );
     }
 }

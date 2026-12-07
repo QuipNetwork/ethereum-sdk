@@ -50,6 +50,7 @@ import {
 } from "./shrincsCodec.js";
 import { type ShrincsPublicKey } from "./types.js";
 import { type ShrincsKeyPair, type ShrincsSigner } from "./shrincsSigner.js";
+import { type DeclaredWalletImplementation } from "./versions/index.js";
 import {
   ShrincsWalletClient,
   fetchShrincsWalletState,
@@ -82,6 +83,10 @@ export interface ShrincsFactoryClientParams {
   /// entry; the factory deploys a proxy against whichever vetted index this
   /// implementation occupies.
   walletImplementation?: Address;
+  /// Generations of implementations this SDK build does not pin, passed to
+  /// every `ShrincsWalletClient` this factory client returns. Needed whenever
+  /// `walletImplementation` is not one of the SDK's pinned addresses.
+  declaredImplementations?: readonly DeclaredWalletImplementation[];
 }
 
 /// `estimateCreationCost` prices the exact deployment `createShrincsWallet`
@@ -130,8 +135,10 @@ export class ShrincsFactoryClient {
 
   private readonly publicClient: PublicClient;
   private readonly walletClient: WalletClient;
+  private readonly declaredImplementations: readonly DeclaredWalletImplementation[];
 
   constructor(params: ShrincsFactoryClientParams) {
+    this.declaredImplementations = params.declaredImplementations ?? [];
     this.publicClient = params.publicClient;
     this.walletClient = params.walletClient;
     this.account = params.account;
@@ -195,6 +202,7 @@ export class ShrincsFactoryClient {
       derivationIndex: params.derivationIndex,
       chainId: this.chainId,
       account: this.account,
+      declaredImplementations: this.declaredImplementations,
     });
   }
 
@@ -259,6 +267,7 @@ export class ShrincsFactoryClient {
       derivationIndex,
       chainId: this.chainId,
       account: this.account,
+      declaredImplementations: this.declaredImplementations,
     });
 
     const state = await client.getWalletState();
@@ -284,7 +293,9 @@ export class ShrincsFactoryClient {
     if (walletAddress === zeroAddress) return null;
     const state = await fetchShrincsWalletState(
       this.publicClient,
-      walletAddress
+      walletAddress,
+      undefined,
+      this.declaredImplementations
     );
     return {
       keyVersion: Number(state.keyVersion),
@@ -302,7 +313,9 @@ export class ShrincsFactoryClient {
     if (walletAddress === zeroAddress) return null;
     const state = await fetchShrincsWalletState(
       this.publicClient,
-      walletAddress
+      walletAddress,
+      undefined,
+      this.declaredImplementations
     );
     if (
       params.keypair.publicKeyCommitment.toLowerCase() !==
@@ -321,6 +334,7 @@ export class ShrincsFactoryClient {
       commitment: params.commitment,
       chainId: this.chainId,
       account: this.account,
+      declaredImplementations: this.declaredImplementations,
     });
   }
 

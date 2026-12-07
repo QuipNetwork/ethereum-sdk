@@ -51,6 +51,44 @@ contract DeployHarness is DeployShrincsBase, DeployFactoryBase {
     function createx() public pure returns (address) {
         return CREATEX;
     }
+
+    function requireExpectedVerifierScheme() public view {
+        _requireExpectedVerifierScheme();
+    }
+
+    // The published codehashes are of hashsigs-solidity's production-profile
+    // artifacts, which this repo's build cannot reproduce. The tests therefore
+    // place a local rebuild at the pinned addresses and name ITS codehashes
+    // here; `usePublishedCodehashes` switches back to the real pins.
+    bytes32 internal testVerifierCodehash;
+    bytes32 internal testSiblingCodehash;
+    bool internal publishedCodehashes;
+
+    function setLocalCodehashes(bytes32 verifierCodehash, bytes32 siblingCodehash) public {
+        testVerifierCodehash = verifierCodehash;
+        testSiblingCodehash = siblingCodehash;
+    }
+
+    function usePublishedCodehashes() public {
+        publishedCodehashes = true;
+    }
+
+    function _pinnedVerifierCodehashes() internal view override returns (bytes32, bytes32) {
+        if (publishedCodehashes) return super._pinnedVerifierCodehashes();
+        return (testVerifierCodehash, testSiblingCodehash);
+    }
+}
+
+/// Stands in for a verifier of another format generation or parameter set: the
+/// two identity getters the deploy reads, with configurable answers.
+contract VerifierIdentityMock {
+    bytes32 public immutable VERSION_TAG;
+    bytes32 public immutable PROFILE_TAG;
+
+    constructor(bytes32 versionTag, bytes32 profileTag) {
+        VERSION_TAG = versionTag;
+        PROFILE_TAG = profileTag;
+    }
 }
 
 /// @dev Exercises the live deploy sequence (`01_DeployFactory` → `02_DeployShrincs`)
@@ -86,8 +124,20 @@ contract DeployScriptsTest is Test {
     address internal constant CANONICAL_OPERATOR_PUBLISHED = 0xc68B64770Da7914DEb0EF238b048a0Bf3B5f6A26;
     address internal constant PUBLISHED_FACTORY_IMPL = 0x77622e199DfF602f937fC5E5eB6479aE4b18161F;
     address internal constant PUBLISHED_FACTORY_PROXY = 0xA2B2F71456a799FCf4EF7A3111c4B96b3e928cc8;
-    address internal constant PUBLISHED_SHRINCS_WALLET = 0xc4E4652898bB12C4f0Ba9083829689B1963135E7;
-    address internal constant PUBLISHED_SHRINCS_PM_IMPL = 0xAd31002F1a0ea4A1DbBA827b1eF0f15e9FF86Ca4;
+    address internal constant PUBLISHED_SHRINCS_WALLET = 0xF1d46c0D63d4b9E818000A08B8814256Ff6A7683;
+    address internal constant PUBLISHED_SHRINCS_PM_IMPL = 0x770032699296b77c1D5f6599aC5883D56864AA09;
+
+    // The hashsigs-solidity 0.4.0 verifier pair as its `DEPLOYMENTS.md` publishes
+    // it — independent literals again, so `test_publishedVerifierPair_matchesPins`
+    // fails if `DeployConstants` drifts from the registry.
+    address internal constant PUBLISHED_SHRINCS_VERIFIER = 0x650fE657d289F354352243100ae5d5c3cAe214B7;
+    bytes32 internal constant PUBLISHED_SHRINCS_VERIFIER_CODEHASH =
+        0x9c9dd934756e8a205417f75b0cda295d3da7b1a1c422dfeea598184cc9e2d48a;
+    bytes32 internal constant PUBLISHED_SHRINCS_VERIFIER_VERSION_TAG = keccak256("quip.shrincs-verifier.v5");
+    address internal constant PUBLISHED_SPHINCS_PLUS_C = 0xD0bADF4aF24f2CaF2AAf82a31c7296002CcD62e4;
+    bytes32 internal constant PUBLISHED_SPHINCS_PLUS_C_CODEHASH =
+        0xf85c8a48ba654fe1111a0a180f46d29918b640c7e0380898cbcc4c05560a8f70;
+    bytes32 internal constant PUBLISHED_SPHINCS_PLUS_C_VERSION_TAG = keccak256("quip.sphincsplusc-verifier.v4");
     address internal constant PUBLISHED_SHRINCS_PM_PROXY = 0x430c8c89492E3541e141148Dd7a7D6dD432e5890;
 
     // eip1967.proxy.implementation slot (keccak256("eip1967.proxy.implementation") - 1),
@@ -132,16 +182,21 @@ contract DeployScriptsTest is Test {
         vm.etch(createxAddr, runtime);
 
         // Real-chain precondition mirrored locally: the deploy base's
-        // `_requireExists` gate expects the canonical hashsigs-solidity CREATE3
-        // deploys (sibling + SHRINCS verifier) to already exist.
-        vm.etch(0xF2f9E6D692da41b089c3c261c41509669eEc5567, address(new SHRINCS256sKeccak()).code);
-        vm.etch(0xe52707C5D76E2F7c3314cF3dcc340eB9BbAE3864, address(new SPHINCSPlusC256sKeccak()).code);
-        // hashsigs 0.4.0's SHRINCS256sKeccak pins a NEW sibling address. `script/Constants.sol`
-        // still names the pre-0.4.0 pair (it moves with the redeploy), so until then the 0.4.0
-        // verifier code sits at the old verifier address and its sibling at the new pin.
-        vm.etch(
-            new SHRINCS256sKeccakHarness().exposed_pinnedSphincsPlusC(), address(new SPHINCSPlusC256sKeccak()).code
+        // `_requireExpectedVerifierScheme` gate expects the canonical
+        // hashsigs-solidity CREATE3 deploys (SHRINCS verifier + its SPHINCSPlusC
+        // sibling) to already exist at the pinned addresses.
+        vm.etch(DeployConstants.SHRINCS_EXTERNAL_VERIFIER, address(new SHRINCS256sKeccak()).code);
+        vm.etch(DeployConstants.SPHINCS_PLUS_C_VERIFIER, address(new SPHINCSPlusC256sKeccak()).code);
+        h.setLocalCodehashes(
+            DeployConstants.SHRINCS_EXTERNAL_VERIFIER.codehash, DeployConstants.SPHINCS_PLUS_C_VERIFIER.codehash
         );
+    }
+
+    function test_setUp() public view {
+        assertGt(h.createx().code.length, 0, "CreateX etched");
+        assertGt(DeployConstants.SHRINCS_EXTERNAL_VERIFIER.code.length, 0, "verifier etched");
+        assertGt(DeployConstants.SPHINCS_PLUS_C_VERIFIER.code.length, 0, "sibling etched");
+        h.requireExpectedVerifierScheme();
     }
 
     /// Independent mirror of the raw-salt layout: operator(20) ‖ 0x00 ‖
@@ -177,8 +232,8 @@ contract DeployScriptsTest is Test {
     function _livePreimages() internal pure returns (bytes[5] memory p) {
         p[0] = FACTORY_IMPL_PREIMAGE;
         p[1] = FACTORY_PROXY_PREIMAGE;
-        p[2] = abi.encodePacked("QUIP:ShrincsWallet:Impl:V1.0.1-beta.3:", PROFILE_ID_INDEPENDENT);
-        p[3] = abi.encodePacked("QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.3:", PROFILE_ID_INDEPENDENT);
+        p[2] = abi.encodePacked("QUIP:ShrincsWallet:Impl:V1.0.1-beta.4:", PROFILE_ID_INDEPENDENT);
+        p[3] = abi.encodePacked("QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.4:", PROFILE_ID_INDEPENDENT);
         p[4] = SHRINCS_PM_PROXY_PREIMAGE;
     }
 
@@ -301,6 +356,27 @@ contract DeployScriptsTest is Test {
             address(uint160(uint256(vm.load(sPm, ERC1967_IMPL_SLOT)))),
             canonicalImpl,
             "proxy upgraded from -beta.2 to this build's impl"
+        );
+        (bytes32 commitmentAfter,,,,) = IShrincsPaymaster(sPm).getShrincsVerifier();
+        assertEq(commitmentAfter, commitmentBefore, "state preserved across the upgrade");
+    }
+
+    /// The upgrade also runs from `-beta.3` — the impl pinning the V4 verifier,
+    /// which is what the mainnet and Base Sepolia proxies hold before this
+    /// generation.
+    function test_upgradeInPlace_existingPaymasterProxyMovesFromBeta3ToThisImpl() public {
+        h.factory(owner, PK, owner, MAX_FEE);
+        address sPm =
+            h.shrincsPaymaster(owner, PK, owner, verifierPk, HashSuite.HASH_SUITE_ID);
+        address canonicalImpl =
+            _pointAtRetiredImpl(sPm, DeployConstants.RETIRED_SHRINCS_PAYMASTER_IMPL_BETA3);
+        (bytes32 commitmentBefore,,,,) = IShrincsPaymaster(sPm).getShrincsVerifier();
+
+        h.shrincsPaymaster(owner, PK, owner, verifierPk, HashSuite.HASH_SUITE_ID);
+        assertEq(
+            address(uint160(uint256(vm.load(sPm, ERC1967_IMPL_SLOT)))),
+            canonicalImpl,
+            "proxy upgraded from -beta.3 to this build's impl"
         );
         (bytes32 commitmentAfter,,,,) = IShrincsPaymaster(sPm).getShrincsVerifier();
         assertEq(commitmentAfter, commitmentBefore, "state preserved across the upgrade");
@@ -634,6 +710,123 @@ contract DeployScriptsTest is Test {
                 assertTrue(permissioned[i] != permissioned[j], "canonical addresses must be distinct");
             }
         }
+    }
+
+    /*──────────────── pinned verifier identity ────────────────*/
+
+    /// `DeployConstants` names the pair hashsigs-solidity published: address,
+    /// production-profile runtime codehash and format-generation tag for the
+    /// verifier and for its sibling. The profile tag is `PROFILE_ID_INDEPENDENT`.
+    function test_publishedVerifierPair_matchesPins() public pure {
+        assertEq(DeployConstants.SHRINCS_EXTERNAL_VERIFIER, PUBLISHED_SHRINCS_VERIFIER, "verifier address");
+        assertEq(
+            DeployConstants.SHRINCS_EXTERNAL_VERIFIER_CODEHASH,
+            PUBLISHED_SHRINCS_VERIFIER_CODEHASH,
+            "verifier codehash"
+        );
+        assertEq(
+            DeployConstants.SHRINCS_EXTERNAL_VERIFIER_VERSION_TAG,
+            PUBLISHED_SHRINCS_VERIFIER_VERSION_TAG,
+            "verifier version tag"
+        );
+        assertEq(DeployConstants.SPHINCS_PLUS_C_VERIFIER, PUBLISHED_SPHINCS_PLUS_C, "sibling address");
+        assertEq(
+            DeployConstants.SPHINCS_PLUS_C_VERIFIER_CODEHASH, PUBLISHED_SPHINCS_PLUS_C_CODEHASH, "sibling codehash"
+        );
+        assertEq(
+            DeployConstants.SPHINCS_PLUS_C_VERIFIER_VERSION_TAG,
+            PUBLISHED_SPHINCS_PLUS_C_VERSION_TAG,
+            "sibling version tag"
+        );
+    }
+
+    /// The sibling `DeployConstants` checks is the one the verifier actually
+    /// delegates to, and the code under test carries the published tags.
+    function test_publishedVerifierPair_matchesTheDependency() public {
+        assertEq(
+            new SHRINCS256sKeccakHarness().exposed_pinnedSphincsPlusC(), PUBLISHED_SPHINCS_PLUS_C, "pinned sibling"
+        );
+        SHRINCS256sKeccak verifier = SHRINCS256sKeccak(DeployConstants.SHRINCS_EXTERNAL_VERIFIER);
+        SPHINCSPlusC256sKeccak sibling = SPHINCSPlusC256sKeccak(DeployConstants.SPHINCS_PLUS_C_VERIFIER);
+        assertEq(verifier.VERSION_TAG(), PUBLISHED_SHRINCS_VERIFIER_VERSION_TAG, "verifier VERSION_TAG");
+        assertEq(verifier.PROFILE_TAG(), PROFILE_ID_INDEPENDENT, "verifier PROFILE_TAG");
+        assertEq(sibling.VERSION_TAG(), PUBLISHED_SPHINCS_PLUS_C_VERSION_TAG, "sibling VERSION_TAG");
+        assertEq(sibling.PROFILE_TAG(), PROFILE_ID_INDEPENDENT, "sibling PROFILE_TAG");
+    }
+
+    /// Etches an identity mock at `target` and names its codehash as the pin, so
+    /// the check under test is the one AFTER the codehash gate.
+    function _etchIdentity(address target, bytes32 versionTag, bytes32 profileTag) internal {
+        vm.etch(target, address(new VerifierIdentityMock(versionTag, profileTag)).code);
+        h.setLocalCodehashes(
+            DeployConstants.SHRINCS_EXTERNAL_VERIFIER.codehash, DeployConstants.SPHINCS_PLUS_C_VERIFIER.codehash
+        );
+    }
+
+    /// Under the PUBLISHED pins a local rebuild is not the published artifact:
+    /// the gate that every script entrypoint runs refuses it.
+    function test_requireExpectedVerifierScheme_revertsWhen_verifierIsNotThePublishedArtifact() public {
+        h.usePublishedCodehashes();
+        vm.expectRevert(bytes("SHRINCS verifier codehash mismatch"));
+        h.requireExpectedVerifierScheme();
+    }
+
+    function test_requireExpectedVerifierScheme_revertsWhen_verifierIsMissing() public {
+        vm.etch(DeployConstants.SHRINCS_EXTERNAL_VERIFIER, "");
+        vm.expectRevert();
+        h.requireExpectedVerifierScheme();
+    }
+
+    /// The pre-0.4.0 verifier answers the same selectors but reads the ABI
+    /// stateless encoding; its format-generation tag is what tells them apart.
+    function test_requireExpectedVerifierScheme_revertsWhen_verifierVersionDiffers() public {
+        _etchIdentity(
+            DeployConstants.SHRINCS_EXTERNAL_VERIFIER, keccak256("quip.shrincs-verifier.v4"), PROFILE_ID_INDEPENDENT
+        );
+        vm.expectRevert(bytes("SHRINCS verifier version mismatch"));
+        h.requireExpectedVerifierScheme();
+    }
+
+    function test_requireExpectedVerifierScheme_revertsWhen_verifierProfileDiffers() public {
+        _etchIdentity(
+            DeployConstants.SHRINCS_EXTERNAL_VERIFIER,
+            PUBLISHED_SHRINCS_VERIFIER_VERSION_TAG,
+            keccak256("shrincs-256s-sha2")
+        );
+        vm.expectRevert(bytes("SHRINCS verifier scheme mismatch"));
+        h.requireExpectedVerifierScheme();
+    }
+
+    function test_requireExpectedVerifierScheme_revertsWhen_siblingIsMissing() public {
+        vm.etch(DeployConstants.SPHINCS_PLUS_C_VERIFIER, "");
+        vm.expectRevert();
+        h.requireExpectedVerifierScheme();
+    }
+
+    function test_requireExpectedVerifierScheme_revertsWhen_siblingCodehashDiffers() public {
+        vm.etch(DeployConstants.SPHINCS_PLUS_C_VERIFIER, hex"00");
+        vm.expectRevert(bytes("SPHINCSPlusC verifier codehash mismatch"));
+        h.requireExpectedVerifierScheme();
+    }
+
+    function test_requireExpectedVerifierScheme_revertsWhen_siblingVersionDiffers() public {
+        _etchIdentity(
+            DeployConstants.SPHINCS_PLUS_C_VERIFIER,
+            keccak256("quip.sphincsplusc-verifier.v3"),
+            PROFILE_ID_INDEPENDENT
+        );
+        vm.expectRevert(bytes("SPHINCSPlusC verifier version mismatch"));
+        h.requireExpectedVerifierScheme();
+    }
+
+    function test_requireExpectedVerifierScheme_revertsWhen_siblingProfileDiffers() public {
+        _etchIdentity(
+            DeployConstants.SPHINCS_PLUS_C_VERIFIER,
+            PUBLISHED_SPHINCS_PLUS_C_VERSION_TAG,
+            keccak256("shrincs-256s-sha2")
+        );
+        vm.expectRevert(bytes("SPHINCSPlusC verifier scheme mismatch"));
+        h.requireExpectedVerifierScheme();
     }
 }
 

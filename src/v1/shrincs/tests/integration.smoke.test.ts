@@ -71,6 +71,7 @@ import {
   makeShrincsSigner,
   setupShrincsAnvilStack,
   stopShrincsAnvilStack,
+  stackDeclaredImplementations,
 } from "./utils/shrincsAnvilFixture.js";
 
 // Anvil prefunded dev account #0 — the wallet owner used by the fixture
@@ -1072,6 +1073,7 @@ describe("Shrincs SDK live-anvil smoke", () => {
       commitment: client.commitment,
       chainId: foundry.id,
       account: recipient.address,
+      declaredImplementations: stackDeclaredImplementations(stack),
     });
     const exec = await newOwnerClient.execute({
       target: RECIPIENT,
