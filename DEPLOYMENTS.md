@@ -316,7 +316,7 @@ Installed verifier state at deploy (`getShrincsVerifier()`): commitment
 `keyVersion` 0, `maxSignatures` 4096 (the hashsigs keygen ceiling),
 `statefulLeavesUsed` 0.
 
-> ⚠️ **Post-deploy state — not yet production-ready.** Both the factory and the
+> ⚠️ **Post-deploy state on 2026-08-03 — ownership handover pending.** Both the factory and the
 > paymaster are still owned by the deploy EOA and have NOT been handed over to a
 > post-quantum wallet, so a single ECDSA key can rotate the verifier, drain the
 > deposit, and upgrade either implementation. The paymaster has no EntryPoint

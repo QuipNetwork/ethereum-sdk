@@ -4,7 +4,7 @@
 
 This repository contains the smart contracts and TypeScript SDK for the Quip Network — post-quantum-secured smart-contract wallets on EVM chains.
 
-**Active development — not production-ready.** APIs, contract addresses, and the on-chain key schema may change between releases. See [TODO.md](TODO.md) for outstanding work.
+Stable releases are published to npm as `@quip.network/ethereum-sdk` and deployed on Ethereum mainnet and Base mainnet. See [DEPLOYMENTS.md](DEPLOYMENTS.md) for the addresses, [audit/](audit/) for the audit reports, and [TODO.md](TODO.md) for outstanding work.
 
 Active Dev Branch : deploy/testnet
 
