@@ -445,11 +445,12 @@ interface IShrincsWallet is IWallet {
     ///         `abi.encode(publicKey, signature)`.
     /// @dev Callable only by the wallet itself (`SelfCallOnly`). The codec bounds-checks only a
     ///      blob's top-level tail offsets, and a nested offset past calldatasize makes
-    ///      Solidity's calldata accessors revert at the first field read (`_leafIndex`, the re-encode). Running every such read behind
-    ///      `try this.userOpEnvelope` lets `_validateSignature` map that revert — and the codec's
-    ///      own `MalformedPayload` — to `validationData == 1` + `MalformedSignature` instead of
-    ///      reverting out of validation (INVARIANTS §19). Inside the self-call the blob is the
-    ///      whole calldata, so the compiler's check is effectively against the blob's own end.
+    ///      Solidity's calldata accessors revert at the first field read (`_leafIndex`, the
+    ///      re-encode). Running every such read behind `try this.userOpEnvelope` lets
+    ///      `_validateSignature` map that revert — and the codec's own `MalformedPayload` — to
+    ///      `validationData == 1` + `MalformedSignature` instead of reverting out of validation
+    ///      (INVARIANTS §19). Inside the self-call the blob is the whole calldata, so the
+    ///      compiler's check is effectively against the blob's own end.
     /// @return leaf The stateful leaf index the signature reveals (`authPath.length`).
     /// @return envelope `abi.encode(publicKey, signature)`.
     /// @return ecdsaSig The owner's ECDSA co-signature bytes carried in the blob.
@@ -461,7 +462,8 @@ interface IShrincsWallet is IWallet {
         returns (uint32 leaf, bytes memory envelope, bytes memory ecdsaSig);
 
     /// @notice Off-chain diagnostic variant of `isValidSignature` returning the failure branch.
-    /// @dev Takes the same envelope as `isValidSignature` (see `erc1271Version`). ERC-1271 `isValidSignature(bytes32,bytes)` itself is inherited from the ERC1271 base
+    /// @dev Takes the same envelope as `isValidSignature` (see `erc1271Version`). ERC-1271
+    ///      `isValidSignature(bytes32,bytes)` itself is inherited from the ERC1271 base
     ///      and overridden by the wallet (stateless SHRINCS verify against the dedicated verifier
     ///      key AND classical `owner()` ECDSA); it is not redeclared here to avoid an
     ///      override clash.
