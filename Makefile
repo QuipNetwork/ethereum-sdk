@@ -3,6 +3,7 @@
        deploy-shrincs-wallet deploy-impl vet-impl predict-addresses \
        predict-base-sepolia deploy-deployer-base-sepolia \
        deploy-factory-base-sepolia deploy-shrincs-base-sepolia \
+       dryrun-shrincs-base-sepolia dryrun-shrincs-op-sepolia \
        deploy-shrincs-wallet-base-sepolia \
        deploy-impl-base-sepolia vet-impl-base-sepolia \
        predict-op-sepolia deploy-deployer-op-sepolia \
@@ -186,6 +187,14 @@ deploy-factory-base-sepolia:
 	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
+# Simulates the whole run against the live chain and broadcasts nothing. Run it
+# before deploy-shrincs-base-sepolia: the verifier-identity and ownership checks
+# fail here, before anything is signed.
+dryrun-shrincs-base-sepolia:
+	forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url base_sepolia \
+	  --sender $(DEPLOY_OPERATOR)
+
 deploy-shrincs-base-sepolia:
 	forge script script/02_DeployShrincs.s.sol \
 	  --rpc-url base_sepolia \
@@ -224,6 +233,14 @@ deploy-factory-op-sepolia:
 	  --rpc-url op_sepolia \
 	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
+
+# Simulates the whole run against the live chain and broadcasts nothing. Run it
+# before deploy-shrincs-op-sepolia: the verifier-identity and ownership checks
+# fail here, before anything is signed.
+dryrun-shrincs-op-sepolia:
+	forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url op_sepolia \
+	  --sender $(DEPLOY_OPERATOR)
 
 deploy-shrincs-op-sepolia:
 	forge script script/02_DeployShrincs.s.sol \

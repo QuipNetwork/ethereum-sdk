@@ -75,7 +75,7 @@ caveat as the other chains; the hashes above were checked on-chain). The
 verifier receipts live in hashsigs-solidity's `broadcast/*/1/`; its
 `DEPLOYMENTS.md` "Chains deployed" rows still need the Ethereum entry.
 
-### `-beta.4` implementations (hashsigs-solidity 0.4.0) — NOT DEPLOYED; verifier pair live on the testnets
+### `-beta.4` implementations (hashsigs-solidity 0.4.0) — Base Sepolia + OP Sepolia deployed 2026-12-08; mainnets PENDING
 
 The Shrincs implementations move to `V1.0.1-beta.4` for hashsigs-solidity
 0.4.0: the stateless signature is the fixed `PK ‖ PQ` layout instead of an ABI
@@ -113,8 +113,8 @@ implementation unless the code at both addresses matches the codehash,
 `VERSION_TAG()` and `PROFILE_TAG()` above. On Base mainnet and Ethereum the
 script therefore stops until hashsigs-solidity has deployed the pair there.
 
-**Implementations** (predicted with `make predict-addresses`; no chain holds
-them yet):
+**Implementations** (same addresses on every chain; live on the two testnets,
+not yet on Base mainnet or Ethereum):
 
 | Contract | Salt preimage | Address |
 |---|---|---|
@@ -124,10 +124,32 @@ them yet):
 The proxies (`WalletFactory` `0xA2B2F714…8cc8`, `ShrincsPaymaster`
 `0x430c8c89…5890`) and the WalletFactory impl do not move.
 
-**Rollout order.** Base Sepolia and OP Sepolia first (the operator still owns
-both factories and both paymaster proxies there; OP Sepolia's
-`latestWalletImpl` is still `-beta.2`). Base mainnet and Ethereum follow after
-testing, and differ in two ways: the verifier pair has to be deployed there
+**Testnet deploy, 2026-12-08, from commit `b80da8e`** (`02_DeployShrincs`, all
+from the operator, all succeeded):
+
+| Step | Base Sepolia (84532) | OP Sepolia (11155420) |
+|---|---|---|
+| ShrincsWallet impl (4,322,799 gas) | `0xce7e4c09831abe70bb54d16ff632048684d4148a6b773ec7045bc08aafda0aa1`, block 68744683 | `0x1416a1c33e111c997ca30db153803d5d670223411103b8c7661826daa9e2c70b`, block 52434253 |
+| `vetImplementation` | `0x33d360235665ed4b238de472e75ca8cf3350f0b27b4cb84e7558f8e174d6910b`, block 68744684 (199,874 gas) | `0xa0ac0dd4641ef815d627b8da560058650f11c95f9e6e80ee75c61fc732508b24`, block 52434253 (89,049 gas) |
+| ShrincsPaymaster impl (2,069,797 gas) | `0xf092e694005f69dd198dcc54639467d9d3e156a0e90f4bff647864965de17dfc`, block 68744687 | `0x60d98e3765ad7b66ca816ef992b9e722e8f6d7c499e21ffecb9cdc8419fde539`, block 52434253 |
+| Paymaster proxy `upgradeToAndCall` (36,192 gas) | `0x46339064251d66c9517538c4f1cbb16bf0762310f4827eaa31890e9387a47f6c`, block 68744688, from `-beta.3` | `0x5fa3d1107c7d50ac8caf91e50ff6cc050ce25e8a3e0863d8faecaf45e021115d`, block 52434253, from `-beta.2` |
+
+Post-state, read back from both chains: `latestWalletImpl()` is
+`0xF1d46c0D…7683`; the paymaster proxy's ERC-1967 slot is `0x77003269…AA09`;
+both impls report `SHRINCS_VERIFIER()` `0x650fE657…14B7`; the wallet impl
+reports `erc1271Version()` 1; factory and paymaster owner unchanged (operator).
+Wallets that existed before the deploy stay on `-beta.2` / `-beta.3` until
+their owner upgrades. The OP Sepolia hashes above are matched to their steps
+by gas used: `run-latest.json` mislabels them there, as on earlier runs.
+
+Source verification: all four implementation deployments are full matches on
+Sourcify (creation and runtime). On Etherscan only the Base Sepolia paymaster
+impl shows as verified; Etherscan rejects `forge verify-contract` for the other
+three with a runtime-bytecode mismatch, although the same compiler input
+reproduces the on-chain code locally and on Sourcify.
+
+**Remaining rollout.** Base mainnet and Ethereum follow after testing, and
+differ from the testnets in two ways: the verifier pair has to be deployed there
 first, and the WalletFactory is owned by the Safe
 `0x23995404D3BF1685072759DC2eAd9A193e3314F9` since 2026-11-12, so
 `vetImplementation` is a Safe transaction, not a step the operator key can
