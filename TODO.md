@@ -2,24 +2,23 @@
 
 ## Keep the deploy operator key out of `argv`
 
-### Problem
+### Done so far
 
-Every per-chain deploy target passes the key on the command line:
+- The live deploy, dry-run and vet targets pass no `--private-key` flag. The
+  scripts read the key with `vm.envUint("PRIVATE_KEY")` and broadcast through
+  `vm.startBroadcast(privateKey)`, so the key is never in `argv` or in anything
+  make prints (`make -n` included).
+- The sunset WOTS+ targets under `script/deprecated/` still pass the flag, as
+  `$$PRIVATE_KEY` (expanded by the shell, so make cannot print it). The key is
+  in `argv` for those runs only.
+- `PRIVATE_KEY` and the SHRINCS secrets live in `.env.deploy` (mode `600`,
+  gitignored), which only the signing recipes load. `.env` holds no keys, so
+  builds, tests and other tools never have one in their environment.
 
-```make
-deploy-factory-base-sepolia:
-	forge script script/01_DeployFactory.s.sol \
-	  --rpc-url base_sepolia \
-	  --private-key $(PRIVATE_KEY) \
-	  --broadcast --verify
-```
+### What remains
 
-Make expands `$(PRIVATE_KEY)` before `exec`, so during a live broadcast the raw
-key sits in the process's `argv` — readable by any local process via `ps aux`.
-It also renders in `make -n` output and lands in shell history whenever the raw
-`forge script` form is run by hand.
-
-The exposed key is `DEPLOY_OPERATOR` / `DeployConstants.CANONICAL_OPERATOR`
+The key is still plaintext on disk, in `.env.deploy`. It is `DEPLOY_OPERATOR` /
+`DeployConstants.CANONICAL_OPERATOR`
 (`0xc68B64770Da7914DEb0EF238b048a0Bf3B5f6A26`), which is not an ordinary hot
 wallet:
 
@@ -27,24 +26,6 @@ wallet:
   mainnet, so it can vet implementations, move fees, and upgrade either contract;
 - every canonical address is a function of it (sender-guarded CreateX salts), so
   it is the *only* key that can ever materialize the canonical set on a new chain.
-
-Separately, `.env` — which holds the same key — is mode `644`, i.e.
-world-readable. It is correctly gitignored and untracked.
-
-### Fix (immediate, no behaviour change)
-
-Drop `--private-key $(PRIVATE_KEY)` from the deploy targets. The flag is
-redundant: all nine deploy scripts read the key themselves with
-`vm.envUint("PRIVATE_KEY")` and every broadcast goes through
-`vm.startBroadcast(privateKey)` with that value (`script/DeployHelpers.sol:50`,
-`script/CreateXHelpers.sol:152`). Nothing consumes the CLI flag.
-
-Verified: `forge script script/DeployShrincsWallet.s.sol --rpc-url base_sepolia`
-with no `--private-key` resolves the operator and simulates correctly.
-
-Also `chmod 600 .env`.
-
-This narrows exposure to the plaintext `.env` on disk, which forge still reads.
 
 ### Longer term: encrypted keystore or hardware wallet
 
