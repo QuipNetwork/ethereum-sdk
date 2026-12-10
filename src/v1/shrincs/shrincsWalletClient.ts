@@ -87,6 +87,7 @@ import {
   encodeErc1271Signature,
   encodeLegacyErc1271Signature,
   encodeStatelessSignature,
+  encodeLegacyProbeVector,
   encodeProbeVector,
   encodeUpgradeData,
   executePayloadHash,
@@ -119,6 +120,7 @@ import {
 import {
   type DeclaredWalletImplementation,
   type WalletVersionDescriptor,
+  resolveWalletVersion,
   resolveWalletVersionFromChain,
 } from "./versions/index.js";
 import {
@@ -665,12 +667,20 @@ export class ShrincsWalletClient {
   /// different messages (the upgrade authorization AND the probe digest) at one
   /// leaf of the same tree would expose that leaf's one-time key. Requires a
   /// `signer` to derive the throwaway bundle.
+  ///
+  /// The TARGET decodes the probe, so its stateless half is encoded for the
+  /// target's generation, not this wallet's. Throws `UnknownWalletVersionError`
+  /// for a target that is neither pinned nor declared.
   buildUpgradeProbeVector(newImplementation: Address): Hex {
     if (!this.signer) {
       throw new Error(
         "upgradeToAndCall requires a signer to build the verifyUpgrade probe vector"
       );
     }
+    const target = resolveWalletVersion(
+      newImplementation,
+      this.declaredImplementations
+    );
     const seed = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
     const probe = this.signer.keygenFromSeedHex(seed, {
       maxSignatures: PROBE_MAX_SIGNATURES,
@@ -684,11 +694,11 @@ export class ShrincsWalletClient {
     const statelessSig = probe.signStatelessRaw(
       statelessRawMessageHash(commitment, digest)
     );
-    return encodeProbeVector({
-      bundle: probe.publicKey,
-      statefulSig,
-      statelessSig,
-    });
+    const encode =
+      target.quirks.statelessSignatureEncoding === "fixedLayout"
+        ? encodeProbeVector
+        : encodeLegacyProbeVector;
+    return encode({ bundle: probe.publicKey, statefulSig, statelessSig });
   }
 
   /*  ── write helpers ───────────────────────────────────────────────────  */
@@ -1268,8 +1278,11 @@ export class ShrincsWalletClient {
   /// V1.0.1-beta.2 generation and later ones: the SDK always emits the 6-field
   /// blob (auth signature + a `verifyUpgrade` probe vector for the target). The
   /// beta.2 caller reads the first 5 fields and forwards the whole blob to the
-  /// target's probe; later callers read all 6. Set `preflight: false` to skip
-  /// the staticcall probe pre-check (on by default).
+  /// target's probe; later callers read all 6. The probe is encoded for the
+  /// TARGET's generation, so the target must be a pinned or declared
+  /// implementation. Set `preflight: false` to skip the staticcall probe
+  /// pre-checks (on by default): the bare probe before a leaf is reserved, then
+  /// the full blob before submitting.
   async upgradeToAndCall(
     params: {
       newImplementation: Address;
@@ -1281,9 +1294,14 @@ export class ShrincsWalletClient {
   ): Promise<TransactionReceipt> {
     const shouldMigrate = params.shouldMigrate ?? false;
     const migratorPayload = params.migratorPayload ?? "0x";
-    // The probe vector binds ONLY the target address, so it can be built before
-    // reserving the wallet's signing leaf.
+    const preflight = params.preflight !== false;
+    // The probe vector binds ONLY the target address, so it is built, and
+    // checked against the target, before the wallet's signing leaf is reserved:
+    // a target that rejects the probe must not cost a one-time leaf.
     const probePayload = this.buildUpgradeProbeVector(params.newImplementation);
+    if (preflight) {
+      await this.verifyUpgrade(params.newImplementation, probePayload);
+    }
     const {
       keypair,
       state,
@@ -1318,7 +1336,9 @@ export class ShrincsWalletClient {
       nonce: state.actionNonce,
       probePayload,
     });
-    if (params.preflight !== false) {
+    // Again with the exact bytes the wallet forwards (the full blob, which the
+    // target unwraps to reach the probe).
+    if (preflight) {
       await this.verifyUpgrade(params.newImplementation, data);
     }
     const receipt = await this.submit(

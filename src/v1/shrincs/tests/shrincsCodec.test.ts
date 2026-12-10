@@ -370,6 +370,32 @@ describe("shrincsCodec", () => {
     expect(pq).toBe(Codec.encodeStatelessSignature(statelessSig));
   });
 
+  it("encodeLegacyProbeVector carries the stateless half as an ABI struct, same 0x60 head", () => {
+    const statefulSig = mainKey.signStatefulRawAt(keccak256(toHex("probe sf")), 1);
+    const statelessSig = mainKey.signStatelessRaw(keccak256(toHex("probe sl")));
+    const vector = Codec.encodeLegacyProbeVector({
+      bundle: mainKey.publicKey,
+      statefulSig,
+      statelessSig,
+    });
+    expect(BigInt(sliceHex(vector, 0, 32))).toBe(0x60n);
+    const [bundle, stateful, stateless] = decodeAbiParameters(
+      [
+        Codec.abiTuples.publicKey,
+        Codec.abiTuples.statefulSignature,
+        Codec.abiTuples.statelessSignature,
+      ],
+      vector
+    );
+    expect(bundle).toEqual(Codec.publicKeyToAbi(mainKey.publicKey));
+    expect(stateful).toEqual(statefulSig);
+    expect(stateless).toEqual(statelessSig);
+    // Differs from the fixed-layout vector only in the stateless half.
+    expect(vector).not.toBe(
+      Codec.encodeProbeVector({ bundle: mainKey.publicKey, statefulSig, statelessSig })
+    );
+  });
+
   it("probeDigest mirrors the on-chain keccak256(uint256(uint160(impl)))", () => {
     const impl = "0x000000000000000000000000000000000000bEEF" as `0x${string}`;
     const expected = keccak256(

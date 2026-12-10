@@ -709,6 +709,23 @@ export function encodeProbeVector(params: {
   );
 }
 
+/// The probe vector the generations before hashsigs-solidity 0.4.0 decode
+/// (V1.0.1-beta.2 and -beta.3): `abi.encode(PublicKey bundle, StatefulSignature
+/// statefulSig, StatelessSignature statelessSig)`, the stateless half as an ABI
+/// struct. A probe is decoded by the upgrade TARGET, so this is the encoding
+/// for an `abiStruct` target whatever generation the wallet is on. Same 0x60
+/// head as `encodeProbeVector`.
+export function encodeLegacyProbeVector(params: {
+  bundle: ShrincsPublicKey;
+  statefulSig: StatefulSignature;
+  statelessSig: StatelessSignature;
+}): Hex {
+  return encodeAbiParameters(
+    [PUBLIC_KEY_TUPLE, STATEFUL_SIGNATURE_TUPLE, STATELESS_SIGNATURE_TUPLE],
+    [publicKeyToAbi(params.bundle), params.statefulSig, params.statelessSig]
+  );
+}
+
 /// UUPS `upgradeToAndCall` data = `abi.encode(PublicKey, StatefulSignature,
 /// bool shouldMigrate, bytes migratorPayload, uint256 nonce, bytes probePayload)`.
 /// Head word[0] == 0xc0 (six words), the shape the wallet's `verifyUpgrade`
