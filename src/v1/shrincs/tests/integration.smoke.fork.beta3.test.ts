@@ -14,7 +14,9 @@
 //   4. the SAME wallet then takes the fixed-layout ERC-1271 envelope, and the
 //      old ABI-encoded signature is refused.
 //
-// Requires `API_URL_BASE` (never skips), like `integration.smoke.fork.test.ts`.
+// Requires `API_URL_BASE` (loaded from .env; never skips), like
+// `integration.smoke.fork.test.ts`.
+import "dotenv/config";
 
 import { describe, it, expect, beforeAll, afterAll } from "@jest/globals";
 import {
