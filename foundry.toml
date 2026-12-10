@@ -48,7 +48,7 @@ forge-std = "1.14.0"
 solady = "0.1.26"
 "@openzeppelin-contracts" = "5.6.1"
 pcaversaccio-createx = { version = "1.0.0", git = "https://github.com/pcaversaccio/createx.git", tag = "v1.0.0" }
-"@quip.network/hashsigs-solidity" = { version = "0.4.0", git = "git@gitlab.com:quip.network/hashsigs-solidity.git", rev = "b1e33c02a5586ce38b20691e8468d1f70a2f1de2" }
+"@quip.network/hashsigs-solidity" = { version = "0.4.0", git = "git@gitlab.com:quip.network/hashsigs-solidity.git", tag = "v0.4.0" }
 
 # Deploy profile: links WOTSPlus at its CREATE3 address for WOTSPlusImplementation compilation.
 # Needed ONLY by the sunset WOTS+ scripts under script/deprecated/ — the live
