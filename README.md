@@ -62,7 +62,9 @@ make install          # forge soldeer install + npm install
 
 ## Environment setup
 
-Copy `.env.example` to `.env`. 
+Copy `.env.example` to `.env`. It holds RPC URLs, addresses and configuration, and no signing keys.
+
+Signing keys (`PRIVATE_KEY`, the SHRINCS secrets) go in a separate `.env.deploy`: copy `.env.deploy.example`, then `chmod 600 .env.deploy`. Only the deploy, dry-run, vet and fund/drain/balance `make` targets load it, so builds, tests and other tools never have a key in their environment. For test and build work it can be omitted.
 
 Variables are loaded automatically by the `Makefile` and Foundry's `[rpc_endpoints]` table. The base set below is enough for building, testing, running utility scripts, and SDK development:
 
@@ -74,11 +76,6 @@ API_URL_OP_SEPOLIA=https://opt-sepolia.g.alchemy.com/v2/...
 API_URL_MAINNET=https://eth-mainnet.g.alchemy.com/v2/...
 API_URL_BASE=https://base-mainnet.g.alchemy.com/v2/...
 API_URL_OPTIMISM=https://opt-mainnet.g.alchemy.com/v2/...
-
-# Operator wallet — signs any broadcast (deploys, vetting, utility scripts).
-# For test/build only, can be omitted. For live-contract deploys this MUST
-# be the key of DEPLOY_OPERATOR (see the Deployment section).
-PRIVATE_KEY=0x...
 
 # Etherscan v2 — one key covers Ethereum, Base, Optimism, and their L2 testnets.
 # Required when deploys pass --verify (the default).

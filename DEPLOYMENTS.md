@@ -767,7 +767,7 @@ paymaster onto an existing chain is just step 2.
 and `make dryrun-shrincs-base` — which simulate against a fork without
 `--broadcast`, so nothing is sent on-chain. They pass `--sender
 $(DEPLOY_OPERATOR)` but no `--private-key` flag; the scripts still read
-`PRIVATE_KEY` from your `.env` to simulate the operator's broadcast and assert
+`PRIVATE_KEY` from your `.env.deploy` to simulate the operator's broadcast and assert
 `vm.addr(PRIVATE_KEY) == DEPLOY_OPERATOR`, so `PRIVATE_KEY` must be set. Run both
 before either `deploy-*-base` and confirm the printed addresses match the Live
 table above. `API_URL_BASE` must be a keyed provider: a
@@ -776,17 +776,20 @@ deliberately not mirrored for mainnet.
 
 ### Required environment variables
 
-Put these in a project-local `.env` (Makefile auto-loads it). All
-addresses below are examples — substitute your actual operator wallets.
+Put these in a project-local `.env` (Makefile auto-loads it), except
+`PRIVATE_KEY`, which goes in `.env.deploy` (`chmod 600`). Only the deploy,
+dry-run and vet targets load that file, and no target passes the key on a
+command line. All addresses below are examples — substitute your actual
+operator wallets.
 
 ```bash
 # Chain RPC + Etherscan
 API_URL_BASE_SEPOLIA=https://base-sepolia.g.alchemy.com/v2/<key>
 ETHERSCAN_API_KEY=<your-etherscan-v2-key>      # works across all chains
 
-# Wallet — one key for every step. The Makefile auto-loads .env, so
-# `make deploy-factory-base-sepolia` etc. pick this up without any further
-# arguments. For live-contract deploys PRIVATE_KEY MUST be the key of
+# Wallet — one key for every step. Set this in .env.deploy, NOT .env: the
+# deploy targets load that file, so `make deploy-factory-base-sepolia` etc.
+# pick it up without any further arguments. For live-contract deploys PRIVATE_KEY MUST be the key of
 # DEPLOY_OPERATOR (sender-guarded salts revert for any other sender).
 PRIVATE_KEY=0x...
 
