@@ -86,13 +86,14 @@ export interface ShrincsNetworkAddresses {
 //
 // `-beta.4` (hashsigs-solidity 0.4.0) pins the V5 verifier, whose stateless
 // signature is the fixed `PK ‖ PQ` layout. It is the generation this SDK build
-// encodes for and the `default` entry below. The V5 verifier pair is live on
-// Base Sepolia and OP Sepolia only (2026-12-07); Base mainnet and Ethereum
-// still run `-beta.3` against the V4 verifier and are listed per chain in
-// `NETWORK_ADDRESSES` until the pair and the implementations land there.
+// encodes for and the `default` entry below. The V5 verifier pair and the
+// `-beta.4` implementations are live on Base Sepolia and OP Sepolia
+// (2026-12-08) and on Base mainnet and Ethereum (2026-12-11).
 //
 // Derived for the canonical operator `0xc68B64770Da7914DEb0EF238b048a0Bf3B5f6A26`
-// and deployed via `script/02_DeployShrincs.s.sol` (see DEPLOYMENTS.md).
+// and deployed via `script/02_DeployShrincs.s.sol`, or via
+// `script/DeployLatestImplementations.s.sol` where a Safe owns the factory
+// (see DEPLOYMENTS.md).
 
 /// The DEPLOYED ShrincsWallet implementation `V1.0.1-beta.2` — the generation
 /// wallets created before the `-beta.3` bump still run until they upgrade.
@@ -100,9 +101,9 @@ export interface ShrincsNetworkAddresses {
 /// its installed ERC-1967 pointer. See `versions/`.
 export const SHRINCS_WALLET_BETA2_IMPLEMENTATION =
   "0x680840c831c6D147404a0e00edA08a5360564FBC" as Address;
-/// The DEPLOYED ShrincsWallet implementation `V1.0.1-beta.3` — what Base
-/// mainnet and Ethereum create today, and what every wallet created before
-/// `-beta.4` runs until it upgrades. Pins the V4 verifier (ABI-encoded
+/// The DEPLOYED ShrincsWallet implementation `V1.0.1-beta.3` — what every
+/// wallet created before `-beta.4` runs until it upgrades. Pins the V4
+/// verifier `0xF2f9E6D692da41b089c3c261c41509669eEc5567` (ABI-encoded
 /// stateless signatures). See `versions/`.
 export const SHRINCS_WALLET_BETA3_IMPLEMENTATION =
   "0xc4E4652898bB12C4f0Ba9083829689B1963135E7" as Address;
@@ -114,14 +115,8 @@ export const SHRINCS_WALLET_BETA4_IMPLEMENTATION =
 
 const SHRINCS_PAYMASTER_PROXY =
   "0x430c8c89492E3541e141148Dd7a7D6dD432e5890" as Address;
-const SHRINCS_PAYMASTER_IMPL_BETA3 =
-  "0xAd31002F1a0ea4A1DbBA827b1eF0f15e9FF86Ca4" as Address;
 const SHRINCS_PAYMASTER_IMPL_BETA4 =
   "0x770032699296b77c1D5f6599aC5883D56864AA09" as Address;
-/// `QUIP:SHRINCS256sKeccak:V4.0` — ABI-encoded stateless signatures. Pinned by
-/// `-beta.3` and earlier implementations.
-const SHRINCS_VERIFIER_V4 =
-  "0xF2f9E6D692da41b089c3c261c41509669eEc5567" as Address;
 /// `QUIP:SHRINCS256sKeccak:V5.0` (hashsigs-solidity 0.4.0) — fixed-layout
 /// stateless signatures. Pinned by `-beta.4` implementations. Delegates
 /// stateless verification to `QUIP:SPHINCSPlusC256sKeccak:V4.0` at
@@ -181,21 +176,12 @@ export function getShrincsWalletAddress(
   );
 }
 
-/// The `-beta.3` generation: live on Base mainnet and Ethereum, where the V5
-/// verifier pair is not deployed yet.
-const BETA3_GENERATION: ShrincsNetworkAddresses = {
-  EntryPoint: CANONICAL_ENTRYPOINT_V07,
-  ShrincsWalletImplementation: SHRINCS_WALLET_BETA3_IMPLEMENTATION,
-  ShrincsPaymaster: SHRINCS_PAYMASTER_PROXY,
-  ShrincsPaymasterImpl: SHRINCS_PAYMASTER_IMPL_BETA3,
-  ShrincsVerifier: SHRINCS_VERIFIER_V4,
-};
-
 /// Registry keyed by chain id. `default` is the generation this SDK build
 /// targets (`-beta.4`), shared by every chain without an entry of its own —
 /// CREATE3 addresses are chain-independent. A chain is listed explicitly only
-/// while it still runs an earlier generation; delete its entry when
-/// `02_DeployShrincs` has landed `-beta.4` there.
+/// while it still runs an earlier generation; delete its entry once the new
+/// generation is deployed and vetted there. Every live chain is on `-beta.4`
+/// (Base and Ethereum since 2026-12-11), so no chain has an entry of its own.
 export const NETWORK_ADDRESSES: Record<number | "default", ShrincsNetworkAddresses> = {
   default: {
     EntryPoint: CANONICAL_ENTRYPOINT_V07,
@@ -204,8 +190,6 @@ export const NETWORK_ADDRESSES: Record<number | "default", ShrincsNetworkAddress
     ShrincsPaymasterImpl: SHRINCS_PAYMASTER_IMPL_BETA4,
     ShrincsVerifier: SHRINCS_VERIFIER_V5,
   },
-  [CHAIN_IDS.ETHEREUM_MAINNET]: BETA3_GENERATION,
-  [CHAIN_IDS.BASE]: BETA3_GENERATION,
 };
 
 /// Resolve the Shrincs addresses for `chainId`. Undefined → default;

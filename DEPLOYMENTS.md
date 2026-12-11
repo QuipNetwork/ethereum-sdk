@@ -75,7 +75,7 @@ caveat as the other chains; the hashes above were checked on-chain). The
 verifier receipts live in hashsigs-solidity's `broadcast/*/1/`; its
 `DEPLOYMENTS.md` "Chains deployed" rows still need the Ethereum entry.
 
-### `-beta.4` implementations (hashsigs-solidity 0.4.0) — Base Sepolia + OP Sepolia deployed 2026-12-08; mainnets PENDING
+### `-beta.4` implementations (hashsigs-solidity 0.4.0) — Base Sepolia + OP Sepolia deployed 2026-12-08; Base mainnet + Ethereum deployed 2026-12-11
 
 The Shrincs implementations move to `V1.0.1-beta.4` for hashsigs-solidity
 0.4.0: the stateless signature is the fixed `PK ‖ PQ` layout instead of an ABI
@@ -104,17 +104,20 @@ profile; same addresses on every chain):
 | `PROFILE_TAG()` | `keccak256("shrincs-256s-keccak")` | `keccak256("shrincs-256s-keccak")` |
 | Base Sepolia (84532), 2026-12-07 | tx `0xc330bfbbdde3b55febc14494c5db7c751a8d88a44e92643c35bf74888bbc85f6`, block 68729377 | tx `0x063b78dcbd4af192cbcb95e310ef684ab9d1bb532769d486e11a4897ea7b348e`, block 68729119 |
 | OP Sepolia (11155420), 2026-12-07 | tx `0x93a927199656a25f4e31f5bd06ef36efc795bfe2979481d32bcfac2d12b6b70a`, block 52432722 | tx `0xb92cb071c5c5b1a48571652dfe27471fcb24181ee6888d60fae56391aa5cb2d0`, block 52432688 |
-| Base mainnet (8453), Ethereum (1) | not deployed | not deployed |
+| Base mainnet (8453), 2026-12-11 | tx `0x8c618a7d1b2d63d45b6b715249db7feb386a1b0e9524f062887b2074f60fe806`, block 69064604 | tx `0x3256c71043cde599a1ddfb46c5b8f2223d8645c50760e96946e0483b52a8a021`, block 69064125 |
+| Ethereum (1), 2026-12-11 | tx `0xb0ab51cb084c0b3b4bf6160bb7c516585c7ffde2e2d9764db839671dde962762`, block 26607933 | tx `0x83590ab3aa31bc0c70aaaef29e1222248e49feee9869e9e911f73fc01700b610`, block 26607923 |
 
 Addresses, codehashes and both tags were read back from both testnets on
 2026-12-07. `script/Constants.sol` pins all of it, and
 `DeployShrincsBase._requireExpectedVerifierScheme` refuses to deploy an
 implementation unless the code at both addresses matches the codehash,
-`VERSION_TAG()` and `PROFILE_TAG()` above. On Base mainnet and Ethereum the
-script therefore stops until hashsigs-solidity has deployed the pair there.
+`VERSION_TAG()` and `PROFILE_TAG()` above. The mainnet pair was deployed on
+2026-12-11 from hashsigs-solidity `ec6df98` (the merge of its `v0.4.0` tag into
+`main`; same contract code as `b1e33c0`) and read back the same way: both
+addresses, codehashes and tags match on Base mainnet and Ethereum.
 
-**Implementations** (same addresses on every chain; live on the two testnets,
-not yet on Base mainnet or Ethereum):
+**Implementations** (same addresses on every chain; live on the two testnets
+and, since 2026-12-11, on Base mainnet and Ethereum):
 
 | Contract | Salt preimage | Address |
 |---|---|---|
@@ -148,12 +151,47 @@ impl shows as verified; Etherscan rejects `forge verify-contract` for the other
 three with a runtime-bytecode mismatch, although the same compiler input
 reproduces the on-chain code locally and on Sourcify.
 
-**Remaining rollout.** Base mainnet and Ethereum follow after testing, and
-differ from the testnets in two ways: the verifier pair has to be deployed there
-first, and the WalletFactory is owned by the Safe
-`0x23995404D3BF1685072759DC2eAd9A193e3314F9` since 2026-11-12, so
-`vetImplementation` is a Safe transaction, not a step the operator key can
-broadcast.
+**Mainnet deploy, 2026-12-11, from commit `4ba3b99`.** Base mainnet and
+Ethereum differ from the testnets in one way: the WalletFactory is owned by the
+Safe `0x23995404D3BF1685072759DC2eAd9A193e3314F9` since 2026-11-12, so
+`02_DeployShrincs` (which vets in the same run) cannot be used. The operator ran
+`DeployLatestImplementations` (`make deploy-latest-impls-base`,
+`make deploy-latest-impls-mainnet`), which deploys both implementations and
+upgrades the paymaster proxy, and the Safe then sent `vetImplementation`. All
+transactions succeeded:
+
+| Step | Base mainnet (8453) | Ethereum (1) |
+|---|---|---|
+| ShrincsWallet impl (4,322,799 gas) | `0xeb44dd41c1e3a2f914b7ed3a06a0af5a6fa7b2c0301db3c8be4ffaec9746ac32`, block 69070557 | `0x632b8ccc33080f4fc041343de2877178b1cb71529085aebd64ec052237d6fa39`, block 26608015 |
+| ShrincsPaymaster impl (2,069,797 gas) | `0x9a205ff5e3c2794a49c9ef2e73b8cb4592d96777dc91caae4c69de96f94226a0`, block 69070557 | `0xf26adfa9903b32d5b5e02355288145122fb38a6792a896ba3cdd71368ae2e21e`, block 26608015 |
+| Paymaster proxy `upgradeToAndCall` (36,192 gas), from `-beta.3` | `0xac08b5fc38706e19f72ff607e492cb26f15ae0360612fa70872e5550e7edc211`, block 69070557 | `0xc098e1af471da1962e5a734adcb015ae5b0e4579c6cc7ec384b083d30e520c8c`, block 26608015 |
+| `vetImplementation`, sent by the Safe | `0xecac5f1cf16ba33e062a7e3d92122d69e301bc09407c8937cea02af39b963e09`, block 69093003 | `0x7f1f3e6cba61ed0249b432bde4f79aaffba7396c4dba0246154f39c90492bada`, block 26608373 |
+
+The operator's hashes above are matched to their steps by gas used:
+`run-latest.json` mislabels them, as on earlier runs. The Ethereum wallet and
+paymaster implementation hashes were also confirmed against Etherscan's
+contract-creation record.
+
+Post-state, read back from both chains: `latestWalletImpl()` is
+`0xF1d46c0D…7683`; the paymaster proxy's ERC-1967 slot is `0x77003269…AA09`;
+both impls report `SHRINCS_VERIFIER()` `0x650fE657…14B7`; the wallet impl
+reports `erc1271Version()` 1; the factory owner is still the Safe and the
+paymaster proxy owner still the operator. Wallets that existed before the
+deploy stay on `-beta.3` until their owner upgrades.
+
+The wallet implementation's runtime codehash differs per chain
+(`0xa92d1ae9…2a6f` on Base, `0xd29c4a80…4490` on Ethereum): the EIP-712 cached
+domain separator and chain id are immutables. The paymaster implementation's
+codehash is the same on every chain.
+
+Source verification on the mainnets: the wallet implementation is an exact
+match on Etherscan on both chains and a full match on Sourcify. Etherscan's
+API rejected it with a runtime-bytecode mismatch, as on the testnets; uploading
+the same standard-JSON input (`forge verify-contract --show-standard-json-input`)
+through Etherscan's web form succeeded. The paymaster implementation shows on
+Etherscan as a similar match to the `-beta.3` implementation (the paymaster
+code did not change; only immutable values differ) and is a full match on
+Sourcify.
 
 **Signature compatibility.** A `-beta.4` wallet rejects ABI-encoded stateless
 signatures, and a `-beta.3` or earlier wallet rejects the fixed layout. The SDK
