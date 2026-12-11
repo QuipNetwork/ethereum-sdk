@@ -65,13 +65,13 @@ async function main() {
 async function drainEvm() {
   // Validate environment
   if (!process.env.DEPLOYER_PRIVATE_KEY) {
-    throw new Error("DEPLOYER_PRIVATE_KEY must be set in .env file");
+    throw new Error("DEPLOYER_PRIVATE_KEY must be set in .env.deploy");
   }
   if (!process.env.DEPLOYER_PUBLIC_KEY) {
     throw new Error("DEPLOYER_PUBLIC_KEY must be set in .env file");
   }
   if (!process.env.PRIVATE_KEY) {
-    throw new Error("PRIVATE_KEY must be set in .env file");
+    throw new Error("PRIVATE_KEY must be set in .env.deploy");
   }
 
   // Create wallet from private key
@@ -160,10 +160,10 @@ async function drainEvm() {
 async function drainMidl() {
   // Validate environment
   if (!process.env.DEPLOYER_PRIVATE_KEY) {
-    throw new Error("DEPLOYER_PRIVATE_KEY must be set in .env file");
+    throw new Error("DEPLOYER_PRIVATE_KEY must be set in .env.deploy");
   }
   if (!process.env.PRIVATE_KEY) {
-    throw new Error("PRIVATE_KEY must be set in .env file");
+    throw new Error("PRIVATE_KEY must be set in .env.deploy");
   }
 
   // Check for MIDL plugin

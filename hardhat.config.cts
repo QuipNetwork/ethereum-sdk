@@ -7,9 +7,12 @@
 import { HardhatUserConfig } from "hardhat/config";
 import "@midl/hardhat-deploy";
 import "hardhat-deploy";
-import "dotenv/config";
+import dotenv from "dotenv";
 import { midlRegtest } from "@midl/executor";
 import { fixedSecretKeyPairConnector } from "@midl/node";
+
+// .env holds RPC URLs and configuration; the signing keys live in .env.deploy.
+dotenv.config({ path: [".env", ".env.deploy"] });
 
 const {
   DEPLOYER_PRIVATE_KEY,

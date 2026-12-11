@@ -3,6 +3,7 @@
        deploy-shrincs-wallet deploy-impl vet-impl predict-addresses \
        predict-base-sepolia deploy-deployer-base-sepolia \
        deploy-factory-base-sepolia deploy-shrincs-base-sepolia \
+       dryrun-shrincs-base-sepolia dryrun-shrincs-op-sepolia \
        deploy-shrincs-wallet-base-sepolia \
        deploy-impl-base-sepolia vet-impl-base-sepolia \
        predict-op-sepolia deploy-deployer-op-sepolia \
@@ -11,6 +12,8 @@
        deploy-impl-op-sepolia vet-impl-op-sepolia \
        predict-base dryrun-factory-base dryrun-shrincs-base \
        deploy-factory-base deploy-shrincs-base vet-impl-base \
+       dryrun-latest-impls-base deploy-latest-impls-base \
+       dryrun-latest-impls-mainnet deploy-latest-impls-mainnet \
        fund-deployer drain-deployer balance \
        storage-layout-snapshot storage-layout-check
 
@@ -18,14 +21,26 @@
 # Loads KEY=VALUE pairs from .env into Make's variable space and exports
 # them so child processes (forge, npx, …) see them. Values must be
 # unquoted (Make doesn't do shell-style parsing) — e.g.
-#   PRIVATE_KEY=0xab12…
+#   DEPLOY_OPERATOR=0xab12…
 #   API_URL_BASE_SEPOLIA=https://base-sepolia.g.alchemy.com/v2/…
 # A missing .env is silently ignored — the unscoped `make build`,
 # `make test`, etc. don't need any of these.
+#
+# .env holds NO signing keys: every recipe, test and tool sees it.
 ifneq (,$(wildcard ./.env))
     include .env
     export
 endif
+
+# ── Signing keys (.env.deploy) ────────────────────────────────────
+# PRIVATE_KEY and the SHRINCS secrets live in .env.deploy. Only the recipes
+# that sign or simulate a signer load it, by starting with $(WITH_DEPLOY_ENV).
+# The SHELL reads the file, never make, so a key is never part of a command
+# line make can print (`make -n` included). A recipe that needs a key on a
+# command line writes `$$PRIVATE_KEY` (expanded by the shell), never
+# `$(PRIVATE_KEY)`. Values must be unquoted KEY=VALUE lines, as in .env.
+# A missing .env.deploy is ignored, so keys already in the environment work.
+WITH_DEPLOY_ENV = if [ -f ./.env.deploy ]; then set -a; . ./.env.deploy; set +a; fi;
 
 # ── Build & Test ──────────────────────────────────────────────────
 
@@ -113,37 +128,41 @@ copy-abi:
 sdk:
 	forge build && npm run copy-abi && tsc -p tsconfig.build.json
 
-# ── Deploy (requires PRIVATE_KEY, RPC_URL env vars) ──────────────
+# ── Deploy (requires RPC_URL; PRIVATE_KEY from .env.deploy) ──────
+# The live scripts read PRIVATE_KEY from the environment themselves and broadcast
+# with it, so they take no --private-key flag. The sunset WOTS+ scripts keep the
+# flag (forge needs a sender to deploy their linked library).
 
 deploy-deployer:
-	forge script script/deprecated/DeployDeployer.s.sol --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY) --broadcast
+	@$(WITH_DEPLOY_ENV) forge script script/deprecated/DeployDeployer.s.sol --rpc-url $$RPC_URL --private-key $$PRIVATE_KEY --broadcast
 
 deploy-wotsplus:
-	forge script script/deprecated/DeployWOTSPlus.s.sol --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY) --broadcast
+	@$(WITH_DEPLOY_ENV) forge script script/deprecated/DeployWOTSPlus.s.sol --rpc-url $$RPC_URL --private-key $$PRIVATE_KEY --broadcast
 
 deploy-factory:
-	forge script script/01_DeployFactory.s.sol --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY) --broadcast
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol --rpc-url $$RPC_URL --broadcast
 
 deploy-shrincs:
-	forge script script/02_DeployShrincs.s.sol --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY) --broadcast
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol --rpc-url $$RPC_URL --broadcast
 
 # Wallet impl + vetting only (no ShrincsPaymaster) — see DeployShrincsWallet.s.sol
 deploy-shrincs-wallet:
-	forge script script/DeployShrincsWallet.s.sol --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY) --broadcast
+	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol --rpc-url $$RPC_URL --broadcast
 
 deploy-impl:
-	FOUNDRY_PROFILE=deploy forge script script/deprecated/DeployImplementation.s.sol --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY) --broadcast
+	@$(WITH_DEPLOY_ENV) FOUNDRY_PROFILE=deploy forge script script/deprecated/DeployImplementation.s.sol --rpc-url $$RPC_URL --private-key $$PRIVATE_KEY --broadcast
 
 vet-impl:
-	forge script script/VetImplementation.s.sol --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY) --broadcast
+	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol --rpc-url $$RPC_URL --broadcast
 
 predict-addresses:
 	forge script script/PredictAddresses.s.sol
 
 # ── Per-chain deploy convenience targets ──────────────────────────
 # Each target maps to a [rpc_endpoints] alias in foundry.toml and reads
-# its env vars from .env. Required keys:
-#   PRIVATE_KEY             operator wallet (signs every broadcast — bootstrap,
+# its env vars from .env (signing keys from .env.deploy). Required keys:
+#   PRIVATE_KEY             (in .env.deploy, NOT .env) operator wallet (signs
+#                           every broadcast — bootstrap,
 #                           infra deploy, impl deploy, vetting). For live-contract
 #                           deploys this MUST be DEPLOY_OPERATOR's key.
 #   DEPLOY_OPERATOR         ⚠️ every LIVE canonical address (WalletFactory,
@@ -175,78 +194,86 @@ predict-base-sepolia:
 	forge script script/PredictAddresses.s.sol --rpc-url base_sepolia
 
 deploy-deployer-base-sepolia:
-	forge script script/deprecated/DeployDeployer.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/deprecated/DeployDeployer.s.sol \
 	  --rpc-url base_sepolia \
-	  --private-key $(PRIVATE_KEY) \
+	  --private-key $$PRIVATE_KEY \
 	  --broadcast --verify
 
 deploy-factory-base-sepolia:
-	forge script script/01_DeployFactory.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
 	  --rpc-url base_sepolia \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
-deploy-shrincs-base-sepolia:
-	forge script script/02_DeployShrincs.s.sol \
+# Simulates the whole run against the live chain and broadcasts nothing. Run it
+# before deploy-shrincs-base-sepolia: the verifier-identity and ownership checks
+# fail here, before anything is signed.
+dryrun-shrincs-base-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
 	  --rpc-url base_sepolia \
-	  --private-key $(PRIVATE_KEY) \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-shrincs-base-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url base_sepolia \
 	  --broadcast --verify
 
 deploy-shrincs-wallet-base-sepolia:
-	forge script script/DeployShrincsWallet.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol \
 	  --rpc-url base_sepolia \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
 deploy-impl-base-sepolia:
-	FOUNDRY_PROFILE=deploy forge script script/deprecated/DeployImplementation.s.sol \
+	@$(WITH_DEPLOY_ENV) FOUNDRY_PROFILE=deploy forge script script/deprecated/DeployImplementation.s.sol \
 	  --rpc-url base_sepolia \
-	  --private-key $(PRIVATE_KEY) \
+	  --private-key $$PRIVATE_KEY \
 	  --broadcast --verify
 
 vet-impl-base-sepolia:
-	forge script script/VetImplementation.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
 	  --rpc-url base_sepolia \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast
 
 predict-op-sepolia:
 	forge script script/PredictAddresses.s.sol --rpc-url op_sepolia
 
 deploy-deployer-op-sepolia:
-	forge script script/deprecated/DeployDeployer.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/deprecated/DeployDeployer.s.sol \
 	  --rpc-url op_sepolia \
-	  --private-key $(PRIVATE_KEY) \
+	  --private-key $$PRIVATE_KEY \
 	  --broadcast --verify
 
 deploy-factory-op-sepolia:
-	forge script script/01_DeployFactory.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
 	  --rpc-url op_sepolia \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
-deploy-shrincs-op-sepolia:
-	forge script script/02_DeployShrincs.s.sol \
+# Simulates the whole run against the live chain and broadcasts nothing. Run it
+# before deploy-shrincs-op-sepolia: the verifier-identity and ownership checks
+# fail here, before anything is signed.
+dryrun-shrincs-op-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
 	  --rpc-url op_sepolia \
-	  --private-key $(PRIVATE_KEY) \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-shrincs-op-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url op_sepolia \
 	  --broadcast --verify
 
 deploy-shrincs-wallet-op-sepolia:
-	forge script script/DeployShrincsWallet.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol \
 	  --rpc-url op_sepolia \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
 deploy-impl-op-sepolia:
-	FOUNDRY_PROFILE=deploy forge script script/deprecated/DeployImplementation.s.sol \
+	@$(WITH_DEPLOY_ENV) FOUNDRY_PROFILE=deploy forge script script/deprecated/DeployImplementation.s.sol \
 	  --rpc-url op_sepolia \
-	  --private-key $(PRIVATE_KEY) \
+	  --private-key $$PRIVATE_KEY \
 	  --broadcast --verify
 
 vet-impl-op-sepolia:
-	forge script script/VetImplementation.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
 	  --rpc-url op_sepolia \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast
 
 # ── Base MAINNET (8453) ───────────────────────────────────────────
@@ -266,32 +293,44 @@ predict-base:
 	forge script script/PredictAddresses.s.sol --rpc-url base
 
 dryrun-factory-base:
-	forge script script/01_DeployFactory.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
 	  --rpc-url base \
 	  --sender $(DEPLOY_OPERATOR)
 
 dryrun-shrincs-base:
-	forge script script/02_DeployShrincs.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
 	  --rpc-url base \
 	  --sender $(DEPLOY_OPERATOR)
 
 deploy-factory-base:
-	forge script script/01_DeployFactory.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
 	  --rpc-url base \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
 deploy-shrincs-base:
-	forge script script/02_DeployShrincs.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
 	  --rpc-url base \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
 vet-impl-base:
-	forge script script/VetImplementation.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
 	  --rpc-url base \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast
+
+# The WalletFactory here is owned by a Safe, so `deploy-shrincs-base` (which
+# vets in the same run) cannot be used for a new implementation generation.
+# These deploy the wallet + paymaster implementations, upgrade the paymaster
+# proxy when the operator owns it, and print the `vetImplementation`
+# transaction for the Safe. Dry-run FIRST.
+dryrun-latest-impls-base:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url base \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-latest-impls-base:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url base \
+	  --broadcast --verify
 
 # ── Ethereum MAINNET (1) ──────────────────────────────────────────
 # Real funds; L1 gas. Same rules as Base mainnet: `API_URL_MAINNET` must be a
@@ -305,40 +344,48 @@ predict-mainnet:
 	forge script script/PredictAddresses.s.sol --rpc-url mainnet
 
 dryrun-factory-mainnet:
-	forge script script/01_DeployFactory.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
 	  --rpc-url mainnet \
 	  --sender $(DEPLOY_OPERATOR)
 
 dryrun-shrincs-mainnet:
-	forge script script/02_DeployShrincs.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
 	  --rpc-url mainnet \
 	  --sender $(DEPLOY_OPERATOR)
 
 deploy-factory-mainnet:
-	forge script script/01_DeployFactory.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
 	  --rpc-url mainnet \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
 deploy-shrincs-mainnet:
-	forge script script/02_DeployShrincs.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
 	  --rpc-url mainnet \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast --verify
 
 vet-impl-mainnet:
-	forge script script/VetImplementation.s.sol \
+	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
 	  --rpc-url mainnet \
-	  --private-key $(PRIVATE_KEY) \
 	  --broadcast
+
+# Safe-owned factory: see the note above `dryrun-latest-impls-base`.
+dryrun-latest-impls-mainnet:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url mainnet \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-latest-impls-mainnet:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url mainnet \
+	  --broadcast --verify
 
 # ── Utility Scripts ───────────────────────────────────────────────
 
 fund-deployer:
-	npx tsx scripts/fundDeployer.cts
+	@$(WITH_DEPLOY_ENV) npx tsx scripts/fundDeployer.cts
 
 drain-deployer:
-	npx tsx scripts/drainDeployer.cts
+	@$(WITH_DEPLOY_ENV) npx tsx scripts/drainDeployer.cts
 
 balance:
-	npx tsx scripts/balance.cts
+	@$(WITH_DEPLOY_ENV) npx tsx scripts/balance.cts

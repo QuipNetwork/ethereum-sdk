@@ -56,7 +56,8 @@ container() {
     ssh_mount=(-v "$SSH_DIR:/ssh:ro")
   fi
 
-  # Forward .env (RPC URLs, keys) when present so live-RPC tests can run.
+  # Forward .env (RPC URLs; it holds no signing keys) when present so live-RPC
+  # tests can run.
   local env_file=()
   if [ -f "$REPO/.env" ]; then
     env_file=(--env-file "$REPO/.env")

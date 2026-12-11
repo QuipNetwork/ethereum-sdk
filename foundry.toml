@@ -22,7 +22,10 @@ extra_output_files = ["abi"]
 skip = ["contracts/deprecated/v0/**"]
 # CreateX pins solc 0.8.23, so tests load its shipped artifact via vm.getCode
 # instead of compiling the source (see test/script/Deploy.t.sol).
-fs_permissions = [{ access = "read", path = "dependencies/pcaversaccio-createx-1.0.0/artifacts" }]
+fs_permissions = [
+    { access = "read", path = "dependencies/pcaversaccio-createx-1.0.0/artifacts" },
+    { access = "read", path = "dependencies/@quip.network-hashsigs-solidity-0.4.0/test/test_vectors" },
+]
 
 # The in-Solidity SHRINCS test signer (dependency test/helpers) is hash- and memory-heavy:
 # keygen/stateless signing expand EVM memory far past the defaults (matches the dependency's
@@ -45,7 +48,7 @@ forge-std = "1.14.0"
 solady = "0.1.26"
 "@openzeppelin-contracts" = "5.6.1"
 pcaversaccio-createx = { version = "1.0.0", git = "https://github.com/pcaversaccio/createx.git", tag = "v1.0.0" }
-"@quip.network/hashsigs-solidity" = { version = "0.3.0", git = "git@gitlab.com:quip.network/hashsigs-solidity.git", tag = "v0.3.0" }
+"@quip.network/hashsigs-solidity" = { version = "0.4.0", git = "git@gitlab.com:quip.network/hashsigs-solidity.git", tag = "v0.4.0" }
 
 # Deploy profile: links WOTSPlus at its CREATE3 address for WOTSPlusImplementation compilation.
 # Needed ONLY by the sunset WOTS+ scripts under script/deprecated/ — the live
@@ -54,7 +57,7 @@ pcaversaccio-createx = { version = "1.0.0", git = "https://github.com/pcaversacc
 # The address below is computed by: forge script script/PredictAddresses.s.sol
 [profile.deploy]
 libraries = [
-    "@quip.network/hashsigs-solidity-0.3.0/contracts/WOTSPlus.sol:WOTSPlus:0x7837b85Fa4D31a5af8FD28e66b18f156F66C3723"
+    "@quip.network/hashsigs-solidity-0.4.0/contracts/WOTSPlus.sol:WOTSPlus:0x7837b85Fa4D31a5af8FD28e66b18f156F66C3723"
 ]
 
 [rpc_endpoints]

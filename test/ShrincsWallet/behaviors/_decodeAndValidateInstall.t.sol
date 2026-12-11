@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity ^0.8.33;
 
-import {SHRINCS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/SHRINCS.sol";
+import {SHRINCS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS.sol";
 import {HashSuite} from "shrincs-hash/HashSuite.sol";
 import {IShrincsWallet} from "../../../contracts/shrincs/interfaces/IShrincsWallet.sol";
 import {ShrincsWalletTest} from "../ShrincsWallet.t.sol";
@@ -46,10 +46,7 @@ contract ShrincsWallet__decodeAndValidateInstall is ShrincsWalletTest {
     function test_decodeAndValidateInstall_revertsWhen_zeroMaxSignatures() public {
         SHRINCS.PublicKey memory pk = _mainPk();
         bytes memory spk = pk.statefulPublicKey;
-        spk[64] = 0;
-        spk[65] = 0;
-        spk[66] = 0;
-        spk[67] = 0;
+        _zeroMaxSignatures(spk);
         pk.statefulPublicKey = spk;
         bytes memory payload = _buildInitPayload(
             mainCommitment, _toBytes32(pk.pkSeed), pk,

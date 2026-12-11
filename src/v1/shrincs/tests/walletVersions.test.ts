@@ -15,22 +15,26 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Wallet version resolution: a beta.2 wallet must be recognized from its
-// installed implementation and mapped to the FROZEN beta.2 surface; any other
-// implementation falls through to the `latest` (working-tree) surface, and the
-// strict resolver rejects an unrecognized one.
+// Wallet version resolution: every generation is recognized from its pinned
+// implementation address and mapped to its own ABI + signature encoding. The
+// resolver is strict: an implementation that is neither pinned nor declared by
+// the caller is rejected, never assumed to be the latest generation.
 import { describe, it, expect } from "@jest/globals";
 import { getAddress, type Address } from "viem";
 
-import { SHRINCS_WALLET_BETA2_IMPLEMENTATION } from "../addresses.js";
+import {
+  SHRINCS_WALLET_BETA2_IMPLEMENTATION,
+  SHRINCS_WALLET_BETA3_IMPLEMENTATION,
+  SHRINCS_WALLET_BETA4_IMPLEMENTATION,
+} from "../addresses.js";
 import { UnknownWalletVersionError } from "../errors.js";
 import {
   KNOWN_WALLET_VERSIONS,
   LATEST_WALLET_VERSION,
   resolveWalletVersion,
-  resolveWalletVersionStrict,
   shrincsWalletBeta2Abi,
   v1_0_1_beta2,
+  v1_0_1_beta3,
 } from "../versions/index.js";
 
 const RANDOM_IMPL = "0x00000000000000000000000000000000DeaDBeef" as Address;
@@ -48,19 +52,44 @@ describe("wallet version resolution", () => {
     expect(resolveWalletVersion(lower).id).toBe("v1.0.1-beta.2");
   });
 
-  it("falls through to latest for an unrecognized implementation", () => {
-    expect(resolveWalletVersion(RANDOM_IMPL)).toBe(LATEST_WALLET_VERSION);
+  it("maps each pinned implementation to its stateless signature encoding", () => {
+    const encodingOf = (impl: Address) =>
+      resolveWalletVersion(impl).quirks.statelessSignatureEncoding;
+    expect(encodingOf(SHRINCS_WALLET_BETA2_IMPLEMENTATION)).toBe("abiStruct");
+    expect(encodingOf(SHRINCS_WALLET_BETA3_IMPLEMENTATION)).toBe("abiStruct");
+    expect(encodingOf(SHRINCS_WALLET_BETA4_IMPLEMENTATION)).toBe("fixedLayout");
   });
 
-  it("strict resolver rejects an unrecognized implementation", () => {
-    expect(() => resolveWalletVersionStrict(RANDOM_IMPL)).toThrow(
-      UnknownWalletVersionError
+  it("recognizes the beta.3 and beta.4 implementations", () => {
+    expect(resolveWalletVersion(SHRINCS_WALLET_BETA3_IMPLEMENTATION)).toBe(v1_0_1_beta3);
+    expect(resolveWalletVersion(SHRINCS_WALLET_BETA4_IMPLEMENTATION)).toBe(
+      LATEST_WALLET_VERSION
     );
   });
 
-  it("strict resolver still recognizes beta.2", () => {
-    expect(resolveWalletVersionStrict(SHRINCS_WALLET_BETA2_IMPLEMENTATION).id).toBe(
-      "v1.0.1-beta.2"
+  it("rejects an unrecognized implementation instead of assuming latest", () => {
+    let thrown: unknown;
+    try {
+      resolveWalletVersion(RANDOM_IMPL);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(UnknownWalletVersionError);
+    expect((thrown as UnknownWalletVersionError).implementation).toBe(getAddress(RANDOM_IMPL));
+  });
+
+  it("resolves an unpinned implementation only through an explicit declaration", () => {
+    const declared = [{ implementation: RANDOM_IMPL, version: v1_0_1_beta3 }];
+    expect(resolveWalletVersion(RANDOM_IMPL, declared)).toBe(v1_0_1_beta3);
+    expect(() => resolveWalletVersion(RANDOM_IMPL, [])).toThrow(UnknownWalletVersionError);
+  });
+
+  it("a declaration cannot override a pinned implementation", () => {
+    const declared = [
+      { implementation: SHRINCS_WALLET_BETA3_IMPLEMENTATION, version: LATEST_WALLET_VERSION },
+    ];
+    expect(resolveWalletVersion(SHRINCS_WALLET_BETA3_IMPLEMENTATION, declared)).toBe(
+      v1_0_1_beta3
     );
   });
 
@@ -71,7 +100,10 @@ describe("wallet version resolution", () => {
       hasStatefulLeafBitmapWord: false,
       enforcesSpentTreeFreshnessOnMigrate: false,
       handoverAcceptance: "none",
+      statelessSignatureEncoding: "abiStruct",
     });
+    // The working-tree generation runs against the hashsigs 0.4.0 verifier.
+    expect(LATEST_WALLET_VERSION.quirks.statelessSignatureEncoding).toBe("fixedLayout");
   });
 
   it("beta.2 ABI is the frozen deployed surface, not the current one", () => {
@@ -86,13 +118,10 @@ describe("wallet version resolution", () => {
     expect(fnNames.has("statefulLeafBitmapWord")).toBe(false);
   });
 
-  it("only frozen generations are address-resolvable; latest is the fallback", () => {
-    expect(KNOWN_WALLET_VERSIONS.every((v) => v.id !== "latest")).toBe(true);
-    expect(LATEST_WALLET_VERSION.implementations).toHaveLength(0);
-    // The beta.2 address is registered under the frozen generation so it
-    // resolves there; the live `-beta.3` impl is unlisted and falls back to latest.
-    expect(getAddress(v1_0_1_beta2.implementations[0])).toBe(
-      getAddress(SHRINCS_WALLET_BETA2_IMPLEMENTATION)
-    );
+  it("every generation is address-resolvable and no address is claimed twice", () => {
+    const all = KNOWN_WALLET_VERSIONS.flatMap((v) => v.implementations.map(getAddress));
+    expect(KNOWN_WALLET_VERSIONS.every((v) => v.implementations.length > 0)).toBe(true);
+    expect(new Set(all).size).toBe(all.length);
+    expect(KNOWN_WALLET_VERSIONS).toContain(LATEST_WALLET_VERSION);
   });
 });

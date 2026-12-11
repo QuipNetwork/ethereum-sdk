@@ -85,6 +85,9 @@ import {
   decodeInitPayload,
   domainSeparator,
   encodeErc1271Signature,
+  encodeLegacyErc1271Signature,
+  encodeStatelessSignature,
+  encodeLegacyProbeVector,
   encodeProbeVector,
   encodeUpgradeData,
   executePayloadHash,
@@ -112,9 +115,12 @@ import {
   type RotationTarget,
   type ShrincsPublicKey,
   type StatefulSignature,
+  type StatelessSignature,
 } from "./types.js";
 import {
+  type DeclaredWalletImplementation,
   type WalletVersionDescriptor,
+  resolveWalletVersion,
   resolveWalletVersionFromChain,
 } from "./versions/index.js";
 import {
@@ -316,19 +322,29 @@ export interface ShrincsWalletClientParams {
   derivationIndex?: number;
   chainId: number;
   account: Address;
+  /// Generations of implementations this SDK build does not pin (a local or
+  /// pre-release deployment). Without a declaration, a wallet on an unpinned
+  /// implementation fails with `UnknownWalletVersionError` — see `versions/`.
+  declaredImplementations?: readonly DeclaredWalletImplementation[];
 }
 
 export async function fetchShrincsWalletState(
   publicClient: PublicClient,
   walletAddress: Address,
-  version?: WalletVersionDescriptor
+  version?: WalletVersionDescriptor,
+  declaredImplementations: readonly DeclaredWalletImplementation[] = []
 ): Promise<ShrincsWalletState> {
   // Resolve the wallet's deployed generation so reads use the RIGHT ABI + getter
   // names. A V1.0.1-beta.2 wallet exposes `getErc1271Commitment`, not the later
   // `getErc1271PublicKeyCommitment`; reading the wrong name reverts and would
   // otherwise make EVERY operation (upgrade included) fail against beta.2.
   const resolved =
-    version ?? (await resolveWalletVersionFromChain(publicClient, walletAddress));
+    version ??
+    (await resolveWalletVersionFromChain(
+      publicClient,
+      walletAddress,
+      declaredImplementations
+    ));
   const erc1271CommitmentGetter = resolved.quirks.erc1271CommitmentGetter;
   const fns = [
     "owner",
@@ -390,6 +406,7 @@ export class ShrincsWalletClient {
   private readonly walletClient: WalletClient;
   private readonly signer?: ShrincsSigner;
   private readonly keypair?: ShrincsKeyPair;
+  private readonly declaredImplementations: readonly DeclaredWalletImplementation[];
   /// Memoized deployed generation of this wallet (see `resolveVersion`).
   private walletVersion?: WalletVersionDescriptor;
   /// Per-instance record of leaves already handed out for signing this session,
@@ -413,6 +430,7 @@ export class ShrincsWalletClient {
     this.derivationIndex = params.derivationIndex;
     this.chainId = params.chainId;
     this.account = params.account;
+    this.declaredImplementations = params.declaredImplementations ?? [];
   }
 
   /*  ── reads ───────────────────────────────────────────────────────────  */
@@ -427,13 +445,16 @@ export class ShrincsWalletClient {
   }
 
   /// The wallet's deployed generation, resolved once (from its installed
-  /// implementation) and memoized. Selects the version-correct ABI + getter
-  /// names so the SDK keeps operating and UPGRADING older on-chain wallets.
+  /// implementation) and memoized. Selects the version-correct ABI, getter
+  /// names and signature encoding so the SDK keeps operating and UPGRADING
+  /// older on-chain wallets. Throws `UnknownWalletVersionError` for an
+  /// implementation that is neither pinned nor declared.
   async resolveVersion(): Promise<WalletVersionDescriptor> {
     if (!this.walletVersion) {
       this.walletVersion = await resolveWalletVersionFromChain(
         this.publicClient,
-        this.walletAddress
+        this.walletAddress,
+        this.declaredImplementations
       );
     }
     return this.walletVersion;
@@ -581,6 +602,20 @@ export class ShrincsWalletClient {
     return Number(result) as Erc1271ValidationResult;
   }
 
+  /// The ERC-1271 envelope version this wallet accepts (`erc1271Version()`).
+  /// Implementations that predate the fixed-layout envelope lack the function,
+  /// so a revert here means "ABI-encoded ERC-1271 signatures only".
+  async getErc1271Version(): Promise<number> {
+    const version = (await withDecodedError(
+      this.publicClient.readContract({
+        address: this.walletAddress,
+        abi: shrincsWalletAbi,
+        functionName: "erc1271Version",
+      })
+    )) as number;
+    return Number(version);
+  }
+
   /// The EIP-712 typed-data digest the ERC-1271 ECDSA half must sign. Read from
   /// chain so it always matches the deployed domain (name/version/verifyingContract).
   async quipSignedHashEcdsaTarget(hash: Hex): Promise<Hex> {
@@ -632,12 +667,20 @@ export class ShrincsWalletClient {
   /// different messages (the upgrade authorization AND the probe digest) at one
   /// leaf of the same tree would expose that leaf's one-time key. Requires a
   /// `signer` to derive the throwaway bundle.
+  ///
+  /// The TARGET decodes the probe, so its stateless half is encoded for the
+  /// target's generation, not this wallet's. Throws `UnknownWalletVersionError`
+  /// for a target that is neither pinned nor declared.
   buildUpgradeProbeVector(newImplementation: Address): Hex {
     if (!this.signer) {
       throw new Error(
         "upgradeToAndCall requires a signer to build the verifyUpgrade probe vector"
       );
     }
+    const target = resolveWalletVersion(
+      newImplementation,
+      this.declaredImplementations
+    );
     const seed = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
     const probe = this.signer.keygenFromSeedHex(seed, {
       maxSignatures: PROBE_MAX_SIGNATURES,
@@ -651,11 +694,11 @@ export class ShrincsWalletClient {
     const statelessSig = probe.signStatelessRaw(
       statelessRawMessageHash(commitment, digest)
     );
-    return encodeProbeVector({
-      bundle: probe.publicKey,
-      statefulSig,
-      statelessSig,
-    });
+    const encode =
+      target.quirks.statelessSignatureEncoding === "fixedLayout"
+        ? encodeProbeVector
+        : encodeLegacyProbeVector;
+    return encode({ bundle: probe.publicKey, statefulSig, statelessSig });
   }
 
   /*  ── write helpers ───────────────────────────────────────────────────  */
@@ -1235,8 +1278,11 @@ export class ShrincsWalletClient {
   /// V1.0.1-beta.2 generation and later ones: the SDK always emits the 6-field
   /// blob (auth signature + a `verifyUpgrade` probe vector for the target). The
   /// beta.2 caller reads the first 5 fields and forwards the whole blob to the
-  /// target's probe; later callers read all 6. Set `preflight: false` to skip
-  /// the staticcall probe pre-check (on by default).
+  /// target's probe; later callers read all 6. The probe is encoded for the
+  /// TARGET's generation, so the target must be a pinned or declared
+  /// implementation. Set `preflight: false` to skip the staticcall probe
+  /// pre-checks (on by default): the bare probe before a leaf is reserved, then
+  /// the full blob before submitting.
   async upgradeToAndCall(
     params: {
       newImplementation: Address;
@@ -1248,9 +1294,14 @@ export class ShrincsWalletClient {
   ): Promise<TransactionReceipt> {
     const shouldMigrate = params.shouldMigrate ?? false;
     const migratorPayload = params.migratorPayload ?? "0x";
-    // The probe vector binds ONLY the target address, so it can be built before
-    // reserving the wallet's signing leaf.
+    const preflight = params.preflight !== false;
+    // The probe vector binds ONLY the target address, so it is built, and
+    // checked against the target, before the wallet's signing leaf is reserved:
+    // a target that rejects the probe must not cost a one-time leaf.
     const probePayload = this.buildUpgradeProbeVector(params.newImplementation);
+    if (preflight) {
+      await this.verifyUpgrade(params.newImplementation, probePayload);
+    }
     const {
       keypair,
       state,
@@ -1285,7 +1336,9 @@ export class ShrincsWalletClient {
       nonce: state.actionNonce,
       probePayload,
     });
-    if (params.preflight !== false) {
+    // Again with the exact bytes the wallet forwards (the full blob, which the
+    // target unwraps to reach the probe).
+    if (preflight) {
       await this.verifyUpgrade(params.newImplementation, data);
     }
     const receipt = await this.submit(
@@ -1361,7 +1414,10 @@ export class ShrincsWalletClient {
       nonce: state.actionNonce,
       keyVersion: state.keyVersion,
     });
-    const recoverySignature = keypair.signFullRotation(rctx, rotationTarget);
+    const recoverySignature = this.encodeRecoverySignature(
+      keypair.signFullRotation(rctx, rotationTarget),
+      version
+    );
 
     const legacyArgs = [
       publicKeyToAbi(keypair.publicKey),
@@ -1377,7 +1433,8 @@ export class ShrincsWalletClient {
       "transferOwnership",
       [...legacyArgs, params.keyAcceptance, params.ownerAcceptance],
       0n,
-      opts
+      opts,
+      version.abi
     );
   }
 
@@ -1470,6 +1527,7 @@ export class ShrincsWalletClient {
     opts: TxOptions = {}
   ): Promise<TransactionReceipt> {
     await this.assertProviderBinding();
+    const version = await this.resolveVersion();
     const state = await this.getWalletState();
     const keypair = this.recoverSigningKey(
       state.maxSignatures,
@@ -1485,13 +1543,28 @@ export class ShrincsWalletClient {
       nonce: state.actionNonce,
       keyVersion: state.keyVersion,
     });
-    const recoverySignature = keypair.signFullRotation(rctx, rotationTarget);
+    const recoverySignature = this.encodeRecoverySignature(
+      keypair.signFullRotation(rctx, rotationTarget),
+      version
+    );
     return this.submit(
       "recoverWallet",
       [publicKeyToAbi(keypair.publicKey), recoverySignature, publicKeyToAbi(params.nextKey)],
       0n,
-      opts
+      opts,
+      version.abi
     );
+  }
+
+  /// The `recoverySignature` argument in the shape this wallet generation
+  /// takes: the fixed-layout PQ bytes, or the ABI struct on beta.2.
+  private encodeRecoverySignature(
+    signature: StatelessSignature,
+    version: WalletVersionDescriptor
+  ): StatelessSignature | Hex {
+    return version.quirks.statelessSignatureEncoding === "fixedLayout"
+      ? encodeStatelessSignature(signature)
+      : signature;
   }
 
   /*  ── ERC-1271 signature assembly ──────────────────────────────────────  */
@@ -1552,7 +1625,12 @@ export class ShrincsWalletClient {
       quipSignedHashTypedData(params.hash, this.chainId, this.walletAddress)
     );
 
-    return encodeErc1271Signature({
+    const version = await this.resolveVersion();
+    const encode =
+      version.quirks.statelessSignatureEncoding === "fixedLayout"
+        ? encodeErc1271Signature
+        : encodeLegacyErc1271Signature;
+    return encode({
       publicKey: params.erc1271KeyPair.publicKey,
       signature: statelessSignature,
       ecdsaSig,

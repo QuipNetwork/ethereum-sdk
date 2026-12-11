@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity ^0.8.33;
 
-import {SHRINCS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/SHRINCS.sol";
+import {SHRINCS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS.sol";
 import {ShrincsWalletCodec as Codec} from "../../../contracts/shrincs/ShrincsWalletCodec.sol";
 import {IShrincsWallet} from "../../../contracts/shrincs/interfaces/IShrincsWallet.sol";
 import {ShrincsWalletTest} from "../ShrincsWallet.t.sol";
+import {IERC1271} from "@openzeppelin-contracts-5.6.1/interfaces/IERC1271.sol";
 
 /// @dev A contract recipient: accepts exactly the digests it was told to.
 contract AcceptingRecipient {
-    bytes4 internal constant MAGIC = 0x1626ba7e;
+    bytes4 internal constant MAGIC = IERC1271.isValidSignature.selector;
     mapping(bytes32 => bool) public accepted;
 
     function accept(bytes32 digest) external {

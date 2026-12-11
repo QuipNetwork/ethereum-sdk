@@ -2,7 +2,7 @@
 pragma solidity ^0.8.33;
 
 import {PackedUserOperation} from "@openzeppelin-contracts-5.6.1/interfaces/draft-IERC4337.sol";
-import {SHRINCS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/SHRINCS.sol";
+import {SHRINCS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS.sol";
 import {ShrincsE2EBase} from "./ShrincsE2EBase.t.sol";
 
 /// @dev e2e key-rotation: rotating the paymaster's global verifier (owner-only) bumps its epoch and
@@ -44,7 +44,7 @@ contract ShrincsE2E_keyRotation is ShrincsE2EBase {
 
     /// @dev After rotation, the stored commitment is the new key, so an op carrying the OLD verifier
     ///      key fails `matchesExpectedPublicKeyCommitment` inside `verifyStateful` → `AA34`.
-    function test_e2e_paymasterRotation_oldKeyRejected() public {
+    function test_e2e_paymasterRotation_oldKeyReverts() public {
         _rotateToVerifier2();
         // The paymaster blob is the OLD verifierKey, signed under epoch 0.
         _handleExpectRevert(
@@ -70,7 +70,7 @@ contract ShrincsE2E_keyRotation is ShrincsE2EBase {
     ///      installs a new commitment and bumps the wallet epoch. An OLD-epoch sponsorship — whose
     ///      wallet signature is bound to the prior key/epoch — is then rejected by the account →
     ///      `AA24` (the EntryPoint nonce is untouched by the direct `rotateKey` call).
-    function test_e2e_walletRotation_oldEpochSigRejected() public {
+    function test_e2e_walletRotation_oldEpochSigReverts() public {
         // Build the pre-rotation sponsorship FIRST (bound to the old key/epoch 0).
         PackedUserOperation memory preRotation = _checkedSponsoredOp(RECIPIENT, 0.1 ether, "", 0, 1);
 

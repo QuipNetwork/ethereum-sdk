@@ -16,7 +16,7 @@
 // SIMULATES ONLY unless `--broadcast` is passed.
 //
 // Usage (after `npm run build`):
-//   set -a; source .env; set +a
+//   set -a; source .env; source .env.deploy; set +a
 //   ROTATE_RPC_URL=$API_URL_BASE ROTATE_CHAIN_ID=8453 \
 //   ROTATE_PAYMASTER=0x430c8c89492E3541e141148Dd7a7D6dD432e5890 \
 //   ROTATE_CURRENT_STATEFUL_INDEX=1 ROTATE_CURRENT_STATELESS_INDEX=0 \
