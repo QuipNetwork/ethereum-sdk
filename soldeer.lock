@@ -8,7 +8,7 @@ integrity = "bce03af7ada1eee21a7fff393f238bcd7cd75a022a4db55ffb6b0dbb32433d35"
 [[dependencies]]
 name = "@quip.network/hashsigs-solidity"
 version = "0.4.0"
-git = "git@gitlab.com:quip.network/hashsigs-solidity.git"
+git = "https://gitlab.com/quip.network/hashsigs-solidity.git"
 rev = "cc72c7ebdf49b7f69e49c91916a8c0949fb34972"
 
 [[dependencies]]
