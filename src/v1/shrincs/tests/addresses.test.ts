@@ -40,15 +40,6 @@ const PUBLISHED = {
   ShrincsVerifier: "0x650fE657d289F354352243100ae5d5c3cAe214B7",
 } as const;
 
-// The `-beta.3` generation Base mainnet and Ethereum run until the V5 verifier
-// pair and the `-beta.4` implementations are deployed there.
-const PUBLISHED_BETA3 = {
-  ShrincsWalletImplementation: "0xc4E4652898bB12C4f0Ba9083829689B1963135E7",
-  ShrincsPaymaster: "0x430c8c89492E3541e141148Dd7a7D6dD432e5890",
-  ShrincsPaymasterImpl: "0xAd31002F1a0ea4A1DbBA827b1eF0f15e9FF86Ca4",
-  ShrincsVerifier: "0xF2f9E6D692da41b089c3c261c41509669eEc5567",
-} as const;
-
 // Every derived row: published address ← the preimage it must derive from. The
 // verifier is deliberately absent — it is hashsigs-solidity's own CREATE3 deploy
 // on an unguarded salt, not ours to derive.
@@ -92,16 +83,18 @@ describe("shrincs addresses", () => {
     expect(getShrincsAddresses()).toEqual(NETWORK_ADDRESSES.default);
   });
 
-  it("Base mainnet and Ethereum stay on the beta.3 generation until beta.4 lands there", () => {
-    // The V5 verifier pair is not deployed on either mainnet, so creating a
-    // wallet there against the default (beta.4) implementation would fail.
+  it("Base mainnet and Ethereum resolve to the default (beta.4) generation", () => {
+    // Both mainnets were pinned to beta.3 until the V5 verifier pair and the
+    // beta.4 implementations landed there (2026-12-11). Independent literals,
+    // so a re-added per-chain entry fails here.
     for (const chainId of [1, 8453]) {
       const a = getShrincsAddresses(chainId);
+      expect(a).toEqual(NETWORK_ADDRESSES.default);
       expect(a.EntryPoint).toBe(CANONICAL_ENTRYPOINT_V07);
-      expect(a.ShrincsWalletImplementation).toBe(PUBLISHED_BETA3.ShrincsWalletImplementation);
-      expect(a.ShrincsPaymaster).toBe(PUBLISHED_BETA3.ShrincsPaymaster);
-      expect(a.ShrincsPaymasterImpl).toBe(PUBLISHED_BETA3.ShrincsPaymasterImpl);
-      expect(a.ShrincsVerifier).toBe(PUBLISHED_BETA3.ShrincsVerifier);
+      expect(a.ShrincsWalletImplementation).toBe(PUBLISHED.ShrincsWalletImplementation);
+      expect(a.ShrincsPaymaster).toBe(PUBLISHED.ShrincsPaymaster);
+      expect(a.ShrincsPaymasterImpl).toBe(PUBLISHED.ShrincsPaymasterImpl);
+      expect(a.ShrincsVerifier).toBe(PUBLISHED.ShrincsVerifier);
     }
   });
 
