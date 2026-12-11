@@ -12,6 +12,8 @@
        deploy-impl-op-sepolia vet-impl-op-sepolia \
        predict-base dryrun-factory-base dryrun-shrincs-base \
        deploy-factory-base deploy-shrincs-base vet-impl-base \
+       dryrun-latest-impls-base deploy-latest-impls-base \
+       dryrun-latest-impls-mainnet deploy-latest-impls-mainnet \
        fund-deployer drain-deployer balance \
        storage-layout-snapshot storage-layout-check
 
@@ -315,6 +317,21 @@ vet-impl-base:
 	  --rpc-url base \
 	  --broadcast
 
+# The WalletFactory here is owned by a Safe, so `deploy-shrincs-base` (which
+# vets in the same run) cannot be used for a new implementation generation.
+# These deploy the wallet + paymaster implementations, upgrade the paymaster
+# proxy when the operator owns it, and print the `vetImplementation`
+# transaction for the Safe. Dry-run FIRST.
+dryrun-latest-impls-base:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url base \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-latest-impls-base:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url base \
+	  --broadcast --verify
+
 # ── Ethereum MAINNET (1) ──────────────────────────────────────────
 # Real funds; L1 gas. Same rules as Base mainnet: `API_URL_MAINNET` must be a
 # keyed provider, dry-run FIRST and compare the printed addresses to the Live
@@ -350,6 +367,17 @@ vet-impl-mainnet:
 	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
 	  --rpc-url mainnet \
 	  --broadcast
+
+# Safe-owned factory: see the note above `dryrun-latest-impls-base`.
+dryrun-latest-impls-mainnet:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url mainnet \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-latest-impls-mainnet:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
+	  --rpc-url mainnet \
+	  --broadcast --verify
 
 # ── Utility Scripts ───────────────────────────────────────────────
 

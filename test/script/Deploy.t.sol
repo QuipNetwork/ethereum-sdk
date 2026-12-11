@@ -3,6 +3,7 @@ pragma solidity ^0.8.33;
 
 import {Test} from "forge-std-1.14.0/Test.sol";
 import {CREATE3} from "solady-0.1.26/src/utils/CREATE3.sol";
+import {Ownable} from "solady-0.1.26/src/auth/Ownable.sol";
 import {ICreateX} from "pcaversaccio-createx-1.0.0/src/ICreateX.sol";
 import {SHRINCS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS.sol";
 import {SHRINCS256sKeccak} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS256sKeccak.sol";
@@ -28,6 +29,10 @@ contract DeployHarness is DeployShrincsBase, DeployFactoryBase {
 
     function shrincsImpl(address operator, uint256 pk, address f) public returns (address) {
         return _deployShrincsImplAndVet(operator, pk, f);
+    }
+
+    function shrincsImplUnvetted(address operator, uint256 pk, address f) public returns (address) {
+        return _deployShrincsImpl(operator, pk, f);
     }
 
     function shrincsPaymaster(
@@ -296,6 +301,82 @@ contract DeployScriptsTest is Test {
         assertEq(fAddr, fAddr2, "factory stable");
         assertEq(sImpl1, sImpl2, "shrincs impl stable");
         assertEq(sPm1, sPm2, "shrincs paymaster stable");
+    }
+
+    /*──────────── impl deploy without vetting (factory owned by a Safe) ────────────*/
+
+    /// A factory whose owner is NOT the deploy operator — the mainnet shape,
+    /// where a Safe owns the factory and the operator only deploys.
+    function _deploySafeOwnedFactory() internal returns (address fAddr, address safe) {
+        safe = makeAddr("factory-owner-safe");
+        fAddr = h.factory(owner, PK, safe, MAX_FEE);
+        assertEq(IVettingFactory(fAddr).owner(), safe, "factory owned by the Safe stand-in");
+    }
+
+    /// `DeployLatestImplementations` path: the operator deploys the wallet impl
+    /// at its predicted address and nothing on the factory changes.
+    function test_deployImplUnvetted_landsAtPredictedAddressAndLeavesTheFactoryUntouched() public {
+        (address fAddr,) = _deploySafeOwnedFactory();
+        IVettingFactory f = IVettingFactory(fAddr);
+        address latestBefore = f.latestWalletImpl();
+        uint256 vettedCountBefore = f.getVettedCodeCount();
+
+        address sImpl = h.shrincsImplUnvetted(owner, PK, fAddr);
+
+        assertEq(sImpl, _predictLiveIndependent(_livePreimages()[2]), "ShrincsWallet impl addr");
+        assertGt(sImpl.code.length, 0, "impl deployed");
+        assertEq(f.getVettedCodeIndex(sImpl.codehash), type(uint256).max, "impl not vetted");
+        assertEq(f.latestWalletImpl(), latestBefore, "latestWalletImpl untouched");
+        assertEq(f.getVettedCodeCount(), vettedCountBefore, "vetted set untouched");
+    }
+
+    /// The owner's follow-up: the exact `vetImplementation(impl)` calldata the
+    /// script prints for the Safe vets the impl and makes it the latest.
+    function test_deployImplUnvetted_ownerVetCalldataMakesItLatest() public {
+        (address fAddr, address safe) = _deploySafeOwnedFactory();
+        address sImpl = h.shrincsImplUnvetted(owner, PK, fAddr);
+
+        vm.prank(safe);
+        (bool ok,) = fAddr.call(abi.encodeCall(IVettingFactory.vetImplementation, (sImpl)));
+
+        assertTrue(ok, "owner vet succeeds");
+        IVettingFactory f = IVettingFactory(fAddr);
+        assertTrue(f.getVettedCodeIndex(sImpl.codehash) != type(uint256).max, "impl vetted");
+        assertEq(f.latestWalletImpl(), sImpl, "impl is the latest");
+    }
+
+    /// Re-running the un-vetted deploy is a no-op: same address, still un-vetted.
+    function test_deployImplUnvetted_reRunIsNoOp() public {
+        (address fAddr,) = _deploySafeOwnedFactory();
+
+        address sImpl1 = h.shrincsImplUnvetted(owner, PK, fAddr);
+        address sImpl2 = h.shrincsImplUnvetted(owner, PK, fAddr);
+
+        assertEq(sImpl1, sImpl2, "impl address stable");
+        assertEq(
+            IVettingFactory(fAddr).getVettedCodeIndex(sImpl2.codehash), type(uint256).max, "still not vetted"
+        );
+    }
+
+    /// On an operator-owned factory the two paths compose: an impl deployed
+    /// un-vetted is picked up, not redeployed, by the deploy-and-vet step.
+    function test_deployImplUnvetted_thenDeployAndVetVetsTheSameImpl() public {
+        address fAddr = h.factory(owner, PK, owner, MAX_FEE);
+        address unvetted = h.shrincsImplUnvetted(owner, PK, fAddr);
+
+        address vetted = h.shrincsImpl(owner, PK, fAddr);
+
+        assertEq(vetted, unvetted, "same impl");
+        assertEq(IVettingFactory(fAddr).latestWalletImpl(), unvetted, "impl is the latest");
+    }
+
+    /// Why the un-vetted path exists: with the factory owned by a Safe, the
+    /// deploy-and-vet step reverts on the `onlyOwner` vet.
+    function test_deployImplAndVet_revertsWhen_operatorIsNotFactoryOwner() public {
+        (address fAddr,) = _deploySafeOwnedFactory();
+
+        vm.expectRevert(Ownable.Unauthorized.selector);
+        h.shrincsImpl(owner, PK, fAddr);
     }
 
     /*──────────────── in-place upgrade of an existing proxy ────────────────*/
