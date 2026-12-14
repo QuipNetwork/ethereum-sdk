@@ -23,7 +23,6 @@ import {IWalletFactory} from "./interfaces/IWalletFactory.sol";
 
 contract CreationFeeSponsor is Ownable {
     error InvalidTicket();
-    error InvalidRotation();
 
     struct Rotation {
         bytes32 pkSeed;
@@ -127,8 +126,8 @@ contract CreationFeeSponsor is Ownable {
 
     function _rotate(Rotation calldata rotation) private {
         if (
-            rotation.signature.authPath.length <= TICKET_LEAVES ||
-            !UXMSS.verify(
+            rotation.signature.authPath.length > TICKET_LEAVES &&
+            UXMSS.verify(
                 pkSeed,
                 root,
                 MAX_SIGNATURES,
@@ -138,9 +137,8 @@ contract CreationFeeSponsor is Ownable {
                 rotation.signature
             )
         ) {
-            revert InvalidRotation();
+            pkSeed = rotation.pkSeed;
+            root = rotation.root;
         }
-        pkSeed = rotation.pkSeed;
-        root = rotation.root;
     }
 }
