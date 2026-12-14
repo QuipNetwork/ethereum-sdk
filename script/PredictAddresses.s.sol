@@ -58,6 +58,11 @@ contract PredictAddresses is CreateXHelpers {
         _predictLive(
             operator, "ShrincsPaymaster (proxy)", DeployConstants.SHRINCS_PAYMASTER_PROXY_SALT
         );
+        _predictLive(operator, "CreationFeeSponsor", DeployConstants.CREATION_FEE_SPONSOR_SALT);
+        string memory sponsorSaltOverride = vm.envOr("SPONSOR_SALT_LABEL", string(""));
+        if (bytes(sponsorSaltOverride).length > 0) {
+            _predictLive(operator, string.concat("CreationFeeSponsor (", sponsorSaltOverride, ")"), sponsorSaltOverride);
+        }
         console.log("");
 
         // -- sunset WOTS+ era: derived through the deprecated Deployer -------

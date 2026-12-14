@@ -192,6 +192,8 @@ library DeployConstants {
     string internal constant SHRINCS_PAYMASTER_PROXY_SALT =
         "QUIP:ShrincsPaymaster:Proxy:V1.0.1";
 
+    string internal constant CREATION_FEE_SPONSOR_SALT = "QUIP:CreationFeeSponsor:V1.0.1";
+
     /// Both implementation salts bind the verifier scheme identifier — the
     /// constant `PROFILE_TAG()` the deployed verifier exposes to differentiate
     /// cryptographic schemes (== `SHRINCSParams.PROFILE_ID`, the hash of
