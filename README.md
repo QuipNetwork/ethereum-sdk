@@ -197,6 +197,8 @@ Env: `PRIVATE_KEY`, `DEPLOY_OPERATOR`, `SHRINCS_PAYMASTER_OWNER`, `SHRINCS_VERIF
 
 **3. Deploy the CreationFeeSponsor.** Pays the WalletFactory creation fee for users holding a ticket signed by the sponsor's UXMSS key. It lands at one address on every chain (CreateX, sender-guarded salt) and requires the canonical WalletFactory proxy on the chain. The script refuses to run if code already exists at the predicted address, and logs a loud warning if `SPONSOR_SALT_LABEL` differs from the canonical salt. Fund it by sending ETH to its address.
 
+> ⚠️ `SPONSOR_OWNER`'s only sponsor-specific power is withdrawing the balance; it cannot reset the ticket key. Only the current key can rotate to the next one, using its last three leaves (62–64). If those leaves are spent without a rotation landing, or the key's master secret is lost or leaked (a leaked key can rotate the sponsor to an attacker's key), recover by withdrawing the balance and redeploying with a new `SPONSOR_SALT_LABEL` — the new sponsor gets a new address, and the backend and clients must be pointed at it.
+
 ```bash
 make dryrun-sponsor-base-sepolia
 make deploy-sponsor-base-sepolia

@@ -23,6 +23,11 @@ import {IWalletFactory} from "./IWalletFactory.sol";
 /// @notice Pays the WalletFactory creation fee for users holding a ticket signed by the sponsor's
 ///         stateful UXMSS key. The key has `MAX_SIGNATURES` leaves: the first `TICKET_LEAVES`
 ///         sign tickets, the rest are reserved for rotating to the next key.
+/// @dev Only the current key can replace itself; the owner can withdraw funds but cannot reset
+///      the key. If the rotation leaves (62–64) are all spent without a rotation landing, or the
+///      key's master secret is lost, the sponsor can never sign again. Recovery is to `withdraw`
+///      the balance and deploy a new sponsor under a new `SPONSOR_SALT_LABEL`, which gives it a
+///      new address.
 interface ICreationFeeSponsor {
     /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
     /*                         ERRORS                         */
