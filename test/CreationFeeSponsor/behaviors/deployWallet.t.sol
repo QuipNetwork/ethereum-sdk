@@ -3,7 +3,6 @@ pragma solidity ^0.8.33;
 
 import {SHRINCS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/SHRINCS.sol";
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/UXMSS.sol";
-import {CREATE3} from "solady-0.1.26/src/utils/CREATE3.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
 import {IWalletFactory} from "../../../contracts/interfaces/IWalletFactory.sol";
@@ -203,11 +202,51 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         otherSponsor.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
     }
 
+    function test_deployWallet_reopensLeavesUnderANewKey() public {
+        _deployAs(ALICE, ALICE_IDENTITY, _ticket(1, ALICE, ALICE_IDENTITY));
+        SHRINCS.SigningKey memory next = _keygen(
+            "next-ticket-key",
+            MAX_TICKETS
+        );
+        _installTicketKey(next);
+
+        _deployAs(
+            BOB,
+            keccak256("bob identity"),
+            _signTicket(
+                next,
+                1,
+                sponsor.ticketMessage(BOB, keccak256("bob identity"))
+            )
+        );
+
+        assertTrue(sponsor.isTicketLeafUsed(1));
+    }
+
+    function test_deployWallet_revertsWhen_leafWasAlreadyUsed() public {
+        _deployAs(ALICE, ALICE_IDENTITY, _ticket(1, ALICE, ALICE_IDENTITY));
+        bytes32 bobIdentity = keccak256("bob identity");
+        UXMSS.Signature memory reusedLeaf = _ticket(1, BOB, bobIdentity);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CreationFeeSponsor.TicketLeafUsed.selector,
+                uint32(1)
+            )
+        );
+        _deployAs(BOB, bobIdentity, reusedLeaf);
+    }
+
     function test_deployWallet_revertsWhen_ticketIsReused() public {
         UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
         _deployAs(ALICE, ALICE_IDENTITY, ticket);
 
-        vm.expectRevert(CREATE3.DeploymentFailed.selector);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CreationFeeSponsor.TicketLeafUsed.selector,
+                uint32(1)
+            )
+        );
         _deployAs(ALICE, ALICE_IDENTITY, ticket);
         assertEq(address(sponsor).balance, SPONSOR_BALANCE - CREATION_FEE);
     }
