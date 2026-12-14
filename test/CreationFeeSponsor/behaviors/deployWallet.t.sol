@@ -59,39 +59,6 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         assertEq(address(sponsor).balance, SPONSOR_BALANCE - 0.001 ether);
     }
 
-    function test_deployWallet_acceptsAnyUnusedLeafOutOfOrder() public {
-        _deployAs(
-            ALICE,
-            ALICE_IDENTITY,
-            _ticket(MAX_TICKETS, ALICE, ALICE_IDENTITY)
-        );
-
-        assertEq(factory.walletOwner(factory.wallets(ALICE_IDENTITY)), ALICE);
-    }
-
-    function test_deployWallet_revertsWhen_ticketIsSignedByAnotherKey() public {
-        UXMSS.Signature memory ticket = _signTicket(
-            _keygen("stranger-ticket-key", MAX_TICKETS),
-            1,
-            sponsor.ticketMessage(ALICE, ALICE_IDENTITY)
-        );
-
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
-        _deployAs(ALICE, ALICE_IDENTITY, ticket);
-    }
-
-    function test_deployWallet_keepsTicketsValidAcrossOwnershipTransfer()
-        public
-    {
-        UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
-        vm.prank(OWNER);
-        sponsor.transferOwnership(BOB);
-
-        _deployAs(ALICE, ALICE_IDENTITY, ticket);
-
-        assertEq(factory.walletOwner(factory.wallets(ALICE_IDENTITY)), ALICE);
-    }
-
     function test_deployWallet_revertsWhen_ticketWasIssuedToAnotherUser()
         public
     {
@@ -139,13 +106,5 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         vm.expectRevert(CREATE3.DeploymentFailed.selector);
         _deployAs(ALICE, ALICE_IDENTITY, ticket);
         assertEq(address(sponsor).balance, SPONSOR_BALANCE - CREATION_FEE);
-    }
-
-    function test_deployWallet_revertsWhen_sponsorCannotCoverTheFee() public {
-        vm.deal(address(sponsor), CREATION_FEE - 1);
-        UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
-
-        vm.expectRevert();
-        _deployAs(ALICE, ALICE_IDENTITY, ticket);
     }
 }

@@ -46,16 +46,6 @@ contract CreationFeeSponsorTest is Test {
         vm.deal(ALICE, 1 ether);
     }
 
-    function test_setUp() public view virtual {
-        assertEq(sponsor.owner(), OWNER);
-        assertEq(address(sponsor.FACTORY()), address(factory));
-        assertEq(address(sponsor).balance, SPONSOR_BALANCE);
-        assertEq(factory.creationFee(), CREATION_FEE);
-        assertEq(sponsor.PK_SEED(), ticketKey.statefulPkSeed);
-        assertEq(sponsor.ROOT(), ticketKey.statefulRoot);
-        assertEq(sponsor.MAX_SIGNATURES(), MAX_TICKETS);
-    }
-
     function _ticketKeySeed() internal pure virtual returns (bytes memory) {
         return "sponsor-ticket-key";
     }

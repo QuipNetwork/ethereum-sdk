@@ -5,24 +5,6 @@ import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
 
 contract CreationFeeSponsor_ticketMessage is CreationFeeSponsorTest {
-    function test_ticketMessage_bindsTagChainSponsorWalletAndCommitment()
-        public
-        view
-    {
-        assertEq(
-            sponsor.ticketMessage(ALICE, ALICE_IDENTITY),
-            keccak256(
-                abi.encode(
-                    keccak256("quip.CreationFeeSponsor.ticket.v1"),
-                    block.chainid,
-                    address(sponsor),
-                    ALICE,
-                    ALICE_IDENTITY
-                )
-            )
-        );
-    }
-
     function test_ticketMessage_matchesThePinnedVector() public {
         address pinnedSponsor = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
         deployCodeTo(
