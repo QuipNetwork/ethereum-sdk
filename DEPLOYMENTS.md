@@ -595,6 +595,7 @@ Salt strings are **opaque preimages**: only uniqueness matters. `V1.0.0` is not
 | ShrincsWallet impl | `QUIP:ShrincsWallet:Impl:V1.0.1-beta.1:` ‖ `PROFILE_ID` |
 | ShrincsPaymaster impl | `QUIP:ShrincsPaymaster:Impl:V1.0.1-beta.1:` ‖ `PROFILE_ID` |
 | ShrincsPaymaster proxy | `QUIP:ShrincsPaymaster:Proxy:V1.0.1` |
+| CreationFeeSponsor | `QUIP:CreationFeeSponsor:V1.0.1` |
 
 Retired and permanently occupied — **never reuse**:
 
