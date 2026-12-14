@@ -26,8 +26,8 @@ import {IWalletFactory} from "./IWalletFactory.sol";
 /// @dev Only the current key can replace itself; the owner can withdraw funds but cannot reset
 ///      the key. If the rotation leaves (62–64) are all spent without a rotation landing, or the
 ///      key's master secret is lost, the sponsor can never sign again. Recovery is to `withdraw`
-///      the balance and deploy a new sponsor under a new `SPONSOR_SALT_LABEL`, which gives it a
-///      new address.
+///      the balance and deploy a new sponsor under a new CreateX salt, which gives it a new
+///      address.
 interface ICreationFeeSponsor {
     /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
     /*                         ERRORS                         */
