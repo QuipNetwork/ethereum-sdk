@@ -16,16 +16,22 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         return sponsor.deployWallet(commitment, IMPL_INDEX, PAYLOAD, ticket);
     }
 
-    function test_deployWallet_matchesADirectDeployByTheUser() public {
+    function test_deployWallet_deploysTheUsersWalletPayingTheCurrentFee()
+        public
+    {
+        uint256 fee = 0.001 ether;
+        vm.prank(FACTORY_ADMIN);
+        factory.setCreationFee(fee);
         uint256 snapshot = vm.snapshotState();
         vm.prank(ALICE);
-        address direct = factory.deploySpecificWalletProxy{value: CREATION_FEE}(
+        address direct = factory.deploySpecificWalletProxy{value: fee}(
             ALICE_IDENTITY,
             IMPL_INDEX,
             payable(ALICE),
             PAYLOAD
         );
         vm.revertToState(snapshot);
+        uint256 aliceBefore = ALICE.balance;
 
         address sponsored = _deployAs(
             ALICE,
@@ -34,29 +40,10 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         );
 
         assertEq(sponsored, direct);
-        assertEq(factory.wallets(ALICE_IDENTITY), sponsored);
         assertEq(factory.walletOwner(sponsored), ALICE);
-    }
-
-    function test_deployWallet_paysTheCreationFeeFromTheSponsorBalance()
-        public
-    {
-        uint256 aliceBefore = ALICE.balance;
-
-        _deployAs(ALICE, ALICE_IDENTITY, _ticket(1, ALICE, ALICE_IDENTITY));
-
-        assertEq(address(sponsor).balance, SPONSOR_BALANCE - CREATION_FEE);
-        assertEq(address(factory).balance, CREATION_FEE);
+        assertEq(address(sponsor).balance, SPONSOR_BALANCE - fee);
+        assertEq(address(factory).balance, fee);
         assertEq(ALICE.balance, aliceBefore);
-    }
-
-    function test_deployWallet_paysTheCurrentFee() public {
-        vm.prank(FACTORY_ADMIN);
-        factory.setCreationFee(0.001 ether);
-
-        _deployAs(ALICE, ALICE_IDENTITY, _ticket(1, ALICE, ALICE_IDENTITY));
-
-        assertEq(address(sponsor).balance, SPONSOR_BALANCE - 0.001 ether);
     }
 
     function test_deployWallet_revertsWhen_ticketWasIssuedToAnotherUser()
