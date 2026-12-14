@@ -106,6 +106,13 @@ contract CreationFeeSponsor is ICreationFeeSponsor, Ownable {
     }
 
     /// @inheritdoc ICreationFeeSponsor
+    function setTicketKey(bytes32 pkSeed_, bytes32 root_) external onlyOwner {
+        emit KeyRotated(root, root_);
+        pkSeed = pkSeed_;
+        root = root_;
+    }
+
+    /// @inheritdoc ICreationFeeSponsor
     function withdraw(address payable to, uint256 amount) external onlyOwner {
         SafeTransferLib.safeTransferETH(to, amount);
     }

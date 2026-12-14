@@ -41,8 +41,9 @@ interface ICreationFeeSponsor {
     /*                         EVENTS                         */
     /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
 
-    /// @notice Emitted when a rotation verifies and replaces the sponsor key.
-    /// @param previousRoot The root of the key that signed the rotation.
+    /// @notice Emitted when a rotation verifies, or the owner calls `setTicketKey`, and the
+    ///         sponsor key is replaced.
+    /// @param previousRoot The root of the key that was in force.
     /// @param newRoot The root of the key now in force.
     event KeyRotated(bytes32 indexed previousRoot, bytes32 indexed newRoot);
 
@@ -90,6 +91,17 @@ interface ICreationFeeSponsor {
     ///      not verify under the key in force at its turn is skipped, never reverted.
     /// @param rotations Rotations to apply, oldest first.
     function rotate(Rotation[] calldata rotations) external;
+
+    /// @notice Replaces the key in force with (`pkSeed`, `root`). Owner only. Recovery path for
+    ///         a lost or leaked master secret, or for rotation leaves spent without a rotation
+    ///         landing; overrides any key rotated in, including one held by an attacker.
+    /// @dev Emits `KeyRotated(previous root, root)`. Applies to this chain only. Performs no
+    ///      validation: the owner must supply a key whose master secret the backend holds,
+    ///      and a fresh one: restoring a previously used root re-arms every rotation already
+    ///      signed from it.
+    /// @param pkSeed The new key's public seed.
+    /// @param root The new key's Merkle root.
+    function setTicketKey(bytes32 pkSeed, bytes32 root) external;
 
     /// @notice Sends `amount` wei of the sponsor's balance to `to`. Owner only.
     /// @param to The recipient.
