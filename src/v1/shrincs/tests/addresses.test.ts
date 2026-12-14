@@ -80,6 +80,8 @@ describe("shrincs addresses", () => {
     expect(getShrincsAddresses(84532)).toEqual(NETWORK_ADDRESSES.default); // Base Sepolia
     expect(getShrincsAddresses(11155420)).toEqual(NETWORK_ADDRESSES.default); // OP Sepolia
     expect(getShrincsAddresses(777)).toEqual(NETWORK_ADDRESSES.default); // MIDL testnet
+    expect(getShrincsAddresses(56)).toEqual(NETWORK_ADDRESSES.default); // BNB Chain
+    expect(getShrincsAddresses(97)).toEqual(NETWORK_ADDRESSES.default); // BNB Chain testnet
     expect(getShrincsAddresses()).toEqual(NETWORK_ADDRESSES.default);
   });
 

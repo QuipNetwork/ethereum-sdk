@@ -37,6 +37,8 @@ describe("getNetworkAddresses", () => {
       CHAIN_IDS.BASE_SEPOLIA,
       CHAIN_IDS.OPTIMISM,
       CHAIN_IDS.OPTIMISM_SEPOLIA,
+      CHAIN_IDS.BSC,
+      CHAIN_IDS.BSC_TESTNET,
     ]) {
       expect(getNetworkAddresses(chainId)).toBe(NETWORK_ADDRESSES.default);
     }
