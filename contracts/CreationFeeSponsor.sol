@@ -24,7 +24,7 @@ import {IWalletFactory} from "./interfaces/IWalletFactory.sol";
 contract CreationFeeSponsor is Ownable {
     error InvalidTicket();
 
-    bytes32 public constant TICKET_TAG =
+    bytes32 private constant TICKET_TAG =
         keccak256("quip.CreationFeeSponsor.ticket.v1");
 
     IWalletFactory public immutable FACTORY;
