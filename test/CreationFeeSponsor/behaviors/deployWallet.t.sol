@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity ^0.8.33;
 
-import {SHRINCS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/SHRINCS.sol";
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/UXMSS.sol";
 import {CREATE3} from "solady-0.1.26/src/utils/CREATE3.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
-import {IWalletFactory} from "../../../contracts/interfaces/IWalletFactory.sol";
 
 contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
     function _deployAs(
@@ -71,65 +69,10 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         assertEq(factory.walletOwner(factory.wallets(ALICE_IDENTITY)), ALICE);
     }
 
-    function test_deployWallet_acceptsTheLastLeafOfTheInstalledBudget() public {
-        SHRINCS.SigningKey memory wide = _keygen(
-            "wide-ticket-key",
-            MAX_TICKETS
-        );
-        vm.prank(OWNER);
-        sponsor.setTicketKey(wide.statefulPkSeed, wide.statefulRoot, 4);
-
-        _deployAs(
-            ALICE,
-            ALICE_IDENTITY,
-            _signTicket(wide, 4, sponsor.ticketMessage(ALICE, ALICE_IDENTITY))
-        );
-
-        assertEq(factory.walletOwner(factory.wallets(ALICE_IDENTITY)), ALICE);
-    }
-
-    function test_deployWallet_revertsWhen_theTicketKeyIsCleared() public {
-        UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
-        vm.prank(OWNER);
-        sponsor.setTicketKey(bytes32(0), bytes32(0), 0);
-
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
-        _deployAs(ALICE, ALICE_IDENTITY, ticket);
-    }
-
     function test_deployWallet_revertsWhen_ticketIsSignedByAnotherKey() public {
         UXMSS.Signature memory ticket = _signTicket(
             _keygen("stranger-ticket-key", MAX_TICKETS),
             1,
-            sponsor.ticketMessage(ALICE, ALICE_IDENTITY)
-        );
-
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
-        _deployAs(ALICE, ALICE_IDENTITY, ticket);
-    }
-
-    function test_deployWallet_revertsWhen_ticketWasSignedUnderAReplacedKey()
-        public
-    {
-        UXMSS.Signature memory staleTicket = _ticket(1, ALICE, ALICE_IDENTITY);
-        _installTicketKey(_keygen("replacement-ticket-key", MAX_TICKETS));
-
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
-        _deployAs(ALICE, ALICE_IDENTITY, staleTicket);
-    }
-
-    function test_deployWallet_revertsWhen_leafExceedsTheInstalledBudget()
-        public
-    {
-        SHRINCS.SigningKey memory wide = _keygen(
-            "wide-ticket-key",
-            MAX_TICKETS
-        );
-        vm.prank(OWNER);
-        sponsor.setTicketKey(wide.statefulPkSeed, wide.statefulRoot, 4);
-        UXMSS.Signature memory ticket = _signTicket(
-            wide,
-            5,
             sponsor.ticketMessage(ALICE, ALICE_IDENTITY)
         );
 

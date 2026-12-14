@@ -40,7 +40,7 @@ contract CreationFeeSponsorTest is Test {
         factory.setCreationFee(CREATION_FEE);
         vm.stopPrank();
 
-        ticketKey = _keygen("sponsor-ticket-key", MAX_TICKETS);
+        ticketKey = _keygen(_ticketKeySeed(), _ticketBudget());
         sponsor = _deploySponsor();
         vm.deal(address(sponsor), SPONSOR_BALANCE);
         vm.deal(ALICE, 1 ether);
@@ -51,9 +51,17 @@ contract CreationFeeSponsorTest is Test {
         assertEq(address(sponsor.FACTORY()), address(factory));
         assertEq(address(sponsor).balance, SPONSOR_BALANCE);
         assertEq(factory.creationFee(), CREATION_FEE);
-        assertEq(sponsor.pkSeed(), ticketKey.statefulPkSeed);
-        assertEq(sponsor.root(), ticketKey.statefulRoot);
-        assertEq(sponsor.maxSignatures(), MAX_TICKETS);
+        assertEq(sponsor.PK_SEED(), ticketKey.statefulPkSeed);
+        assertEq(sponsor.ROOT(), ticketKey.statefulRoot);
+        assertEq(sponsor.MAX_SIGNATURES(), MAX_TICKETS);
+    }
+
+    function _ticketKeySeed() internal pure virtual returns (bytes memory) {
+        return "sponsor-ticket-key";
+    }
+
+    function _ticketBudget() internal pure virtual returns (uint32) {
+        return MAX_TICKETS;
     }
 
     function _keygen(
@@ -74,15 +82,6 @@ contract CreationFeeSponsorTest is Test {
                 ticketKey.statefulRoot,
                 ticketKey.maxStatefulSignatures
             );
-    }
-
-    function _installTicketKey(SHRINCS.SigningKey memory key) internal {
-        vm.prank(OWNER);
-        sponsor.setTicketKey(
-            key.statefulPkSeed,
-            key.statefulRoot,
-            key.maxStatefulSignatures
-        );
     }
 
     function _signTicket(

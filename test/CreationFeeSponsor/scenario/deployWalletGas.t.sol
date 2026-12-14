@@ -7,16 +7,18 @@ import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 contract CreationFeeSponsor_deployWalletGas is CreationFeeSponsorTest {
     uint32 public constant GAS_TICKETS = 64;
 
-    function setUp() public override {
-        super.setUp();
-        ticketKey = _keygen("sponsor-gas-ticket-key", GAS_TICKETS);
-        _installTicketKey(ticketKey);
+    function _ticketKeySeed() internal pure override returns (bytes memory) {
+        return "sponsor-gas-ticket-key";
+    }
+
+    function _ticketBudget() internal pure override returns (uint32) {
+        return GAS_TICKETS;
     }
 
     function test_setUp() public view override {
-        assertEq(sponsor.maxSignatures(), GAS_TICKETS);
-        assertEq(sponsor.pkSeed(), ticketKey.statefulPkSeed);
-        assertEq(sponsor.root(), ticketKey.statefulRoot);
+        assertEq(sponsor.MAX_SIGNATURES(), GAS_TICKETS);
+        assertEq(sponsor.PK_SEED(), ticketKey.statefulPkSeed);
+        assertEq(sponsor.ROOT(), ticketKey.statefulRoot);
     }
 
     function test_simulation_deployWalletGasAtLeaf1() public {

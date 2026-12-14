@@ -29,9 +29,9 @@ contract CreationFeeSponsor is Ownable {
 
     IWalletFactory public immutable FACTORY;
 
-    bytes32 public pkSeed;
-    bytes32 public root;
-    uint32 public maxSignatures;
+    bytes32 public immutable PK_SEED;
+    bytes32 public immutable ROOT;
+    uint32 public immutable MAX_SIGNATURES;
 
     constructor(
         IWalletFactory factory,
@@ -42,22 +42,12 @@ contract CreationFeeSponsor is Ownable {
     ) {
         FACTORY = factory;
         _initializeOwner(initialOwner);
-        pkSeed = pkSeed_;
-        root = root_;
-        maxSignatures = maxSignatures_;
+        PK_SEED = pkSeed_;
+        ROOT = root_;
+        MAX_SIGNATURES = maxSignatures_;
     }
 
     receive() external payable {}
-
-    function setTicketKey(
-        bytes32 pkSeed_,
-        bytes32 root_,
-        uint32 maxSignatures_
-    ) external onlyOwner {
-        pkSeed = pkSeed_;
-        root = root_;
-        maxSignatures = maxSignatures_;
-    }
 
     function deployWallet(
         bytes32 commitment,
@@ -67,9 +57,9 @@ contract CreationFeeSponsor is Ownable {
     ) external returns (address) {
         if (
             !UXMSS.verify(
-                pkSeed,
-                root,
-                maxSignatures,
+                PK_SEED,
+                ROOT,
+                MAX_SIGNATURES,
                 abi.encodePacked(ticketMessage(msg.sender, commitment)),
                 ticket
             )
