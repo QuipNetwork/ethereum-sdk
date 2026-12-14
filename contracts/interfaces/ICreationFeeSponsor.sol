@@ -44,7 +44,7 @@ interface ICreationFeeSponsor {
     /// @notice Emitted when a rotation verifies and replaces the sponsor key.
     /// @param previousRoot The root of the key that signed the rotation.
     /// @param newRoot The root of the key now in force.
-    event KeyRotated(bytes32 previousRoot, bytes32 newRoot);
+    event KeyRotated(bytes32 indexed previousRoot, bytes32 indexed newRoot);
 
     /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
     /*                        STRUCTS                         */
