@@ -1,6 +1,6 @@
 # Deployments
 
-## Live — V1.0.1 generation (Ethereum mainnet 1 deployed 2026-09-17; Base mainnet 8453 deployed 2026-08-28; Base Sepolia 84532 + OP Sepolia 11155420 deployed 2026-08-27)
+## Live — V1.0.1 generation (BNB Chain 56 deployed 2026-12-14; Ethereum mainnet 1 deployed 2026-09-17; Base mainnet 8453 deployed 2026-08-28; Base Sepolia 84532 + OP Sepolia 11155420 deployed 2026-08-27)
 
 ### Base mainnet (8453) — deployed 2026-08-28 from commit `4588879`
 
@@ -75,6 +75,61 @@ caveat as the other chains; the hashes above were checked on-chain). The
 verifier receipts live in hashsigs-solidity's `broadcast/*/1/`; its
 `DEPLOYMENTS.md` "Chains deployed" rows still need the Ethereum entry.
 
+### BNB Chain (56) — deployed 2026-12-14 from commit `6d4751c`
+
+Fresh chain, so the generation landed directly at `-beta.4`, at the same
+addresses as every other chain (sender-guarded salts, operator
+`0xc68B…6A26`). Six transactions, all from the operator, all succeeded. No
+ShrincsPaymaster: the wallet-only path (`make deploy-shrincs-wallet-bsc`,
+`DeployShrincsWallet.s.sol`) was used, so the paymaster proxy and
+implementation addresses hold no code on this chain.
+
+- **Verifier pair** (hashsigs-solidity's own scripts, same canonical deployer
+  key, from hashsigs-solidity `c38205b`, same contract code as `ec6df98`): V4
+  `SPHINCSPlusC256sKeccak` `0xD0bADF4a…62e4`, tx
+  `0x9848d4bbac3adba505814cfe530ae8e761241ca7a18e9c8161df0f762ed5df3b`
+  (block 139361236, 899,851 gas); V5 `SHRINCS256sKeccak` `0x650fE657…14B7`, tx
+  `0xb10a7477d2d38032eb4cab4a2285ff77bb6491edbcbe10678c5ef4616b2d2432`
+  (block 139361352, 1,110,898 gas). Runtime bytes are identical to Base
+  mainnet; codehashes, `VERSION_TAG()` and `PROFILE_TAG()` match the table
+  below, and the golden stateless vector verifies on chain (valid
+  `0x024ad318`, tampered and wrong-message `0xffffffff`).
+- **`01_DeployFactory`**, both in block 139362203: factory impl
+  `0x20abef29fb8205989f605b95718732fcb9403d4e1855062c9ad0072cf518cfca`
+  (1,798,348 gas), factory proxy
+  `0xf199054d1088b1969c1c37d468006633a1e9e5ef7e07e12b1606a8616d613d23`
+  (195,640 gas). `MAX_FEE` immutable 1 BNB, owner = operator. The factory
+  impl's runtime bytes are identical to Ethereum's.
+- **`DeployShrincsWallet`**, both in block 139362385: wallet impl
+  `0xa07b1370d343e82b0aa718cbabfb62f702718d74b50c6124c8e94fe394fb9f8d`
+  (4,322,799 gas), `vetImplementation`
+  `0xd2161270af923403731f7ccb253cd3f4ea1c659d3c6b49a567a2c03e73a99b07`
+  (101,949 gas). The wallet impl differs from Base and Ethereum only in the
+  EIP-712 domain separator and chain id immutables (codehash
+  `0x26940067…83ae`), and from a local build at `6d4751c` only inside the
+  immutable windows.
+
+Post-state, read back from the chain: factory `owner()` is the operator,
+`MAX_FEE()` 1e18, `latestWalletImpl()` `0xF1d46c0D…7683`,
+`getVettedCodeCount()` 1; the wallet impl reports `SHRINCS_VERIFIER()`
+`0x650fE657…14B7` and `erc1271Version()` 1. The hashes above are matched to their steps by
+gas used and by the events in each receipt: `run-latest.json` mislabels them,
+as on earlier runs.
+
+**Factory fees** (owner txs, BNB ≈ $441 at the time): `setCreationFee`
+0.00227 BNB ≈ $1 (tx
+`0xa586f2e6c3511767c3a91532a06ff7f493473ee5183a369b828b33d2da684e6f`, block
+139363232); `setExecuteFee` 0.0000227 BNB ≈ $0.01 (tx
+`0xb7d32830eb3034a894886194f6a5e00bfc334844b298b45fc640c0f3602dc371`, block
+139363246). `MAX_FEE` immutable is 1 BNB.
+
+Source verification: all three contracts are verified on BscScan and are full
+matches on Sourcify (creation and runtime). BscScan's API rejected the factory
+impl and the wallet impl with a runtime-bytecode mismatch, as Etherscan's did
+on the other chains; uploading the same standard-JSON input
+(`forge verify-contract --show-standard-json-input`) through BscScan's web form
+succeeded.
+
 ### `-beta.4` implementations (hashsigs-solidity 0.4.0) — Base Sepolia + OP Sepolia deployed 2026-12-08; Base mainnet + Ethereum deployed 2026-12-11
 
 The Shrincs implementations move to `V1.0.1-beta.4` for hashsigs-solidity
@@ -106,6 +161,7 @@ profile; same addresses on every chain):
 | OP Sepolia (11155420), 2026-12-07 | tx `0x93a927199656a25f4e31f5bd06ef36efc795bfe2979481d32bcfac2d12b6b70a`, block 52432722 | tx `0xb92cb071c5c5b1a48571652dfe27471fcb24181ee6888d60fae56391aa5cb2d0`, block 52432688 |
 | Base mainnet (8453), 2026-12-11 | tx `0x8c618a7d1b2d63d45b6b715249db7feb386a1b0e9524f062887b2074f60fe806`, block 69064604 | tx `0x3256c71043cde599a1ddfb46c5b8f2223d8645c50760e96946e0483b52a8a021`, block 69064125 |
 | Ethereum (1), 2026-12-11 | tx `0xb0ab51cb084c0b3b4bf6160bb7c516585c7ffde2e2d9764db839671dde962762`, block 26607933 | tx `0x83590ab3aa31bc0c70aaaef29e1222248e49feee9869e9e911f73fc01700b610`, block 26607923 |
+| BNB Chain (56), 2026-12-14 | tx `0xb10a7477d2d38032eb4cab4a2285ff77bb6491edbcbe10678c5ef4616b2d2432`, block 139361352 | tx `0x9848d4bbac3adba505814cfe530ae8e761241ca7a18e9c8161df0f762ed5df3b`, block 139361236 |
 
 Addresses, codehashes and both tags were read back from both testnets on
 2026-12-07. `script/Constants.sol` pins all of it, and

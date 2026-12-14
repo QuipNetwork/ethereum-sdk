@@ -164,7 +164,7 @@ const pmClient = new ShrincsPaymasterClient({ ...params, keypair: grafted });
 
 ## Deployments (SHRINCS, V1.0.1 generation)
 
-Every SHRINCS address is a sender-guarded CREATE3 value — identical on every chain the operator has deployed to. `getShrincsAddresses(chainId)` / `getNetworkAddresses(chainId)` return that single address set for any chain in the SDK's allowlist (Ethereum, Sepolia, Base, Base Sepolia, Optimism, OP Sepolia, MIDL) and throw `UnsupportedNetworkError` otherwise.
+Every SHRINCS address is a sender-guarded CREATE3 value — identical on every chain the operator has deployed to. `getShrincsAddresses(chainId)` / `getNetworkAddresses(chainId)` return that single address set for any chain in the SDK's allowlist (Ethereum, Sepolia, Base, Base Sepolia, Optimism, OP Sepolia, BNB Chain, BNB Chain testnet, MIDL) and throw `UnsupportedNetworkError` otherwise.
 
 **Allowlisted ≠ live.** The allowlist says the addresses are *derivable* on that chain, not that contracts exist there. The SDK does not probe for code. Before binding a client to a chain, the consumer MUST confirm the deployment is live — e.g. `publicClient.getCode({ address: getNetworkAddresses(chainId).WalletFactory })` is non-empty — or expect opaque reverts from an empty address.
 
@@ -174,7 +174,8 @@ Every SHRINCS address is a sender-guarded CREATE3 value — identical on every c
 | OP Sepolia (11155420) | live |
 | Base (8453) | live (2026-08-28) — creation fee 0.0004 ETH, execute fee 0.000004 ETH; paymaster verifier at QUIP HD stateful index 1 / stateless index 0 |
 | Ethereum (1) | live (2026-09-17) — same fees as Base; paymaster verifier derived per-chain: `ShrincsSigner.create(secret, { network: 1 })`, derivation index 0 |
-| Sepolia (11155111), Optimism (10), MIDL (777) | not deployed |
+| BNB Chain (56) | live (2026-12-14) — WalletFactory and the `-beta.4` wallet implementation only, no ShrincsPaymaster; creation fee 0.00227 BNB, execute fee 0.0000227 BNB |
+| Sepolia (11155111), Optimism (10), BNB Chain testnet (97), MIDL (777) | not deployed |
 
 | Contract | Address |
 |---|---|

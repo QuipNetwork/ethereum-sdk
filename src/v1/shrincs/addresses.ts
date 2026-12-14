@@ -88,7 +88,8 @@ export interface ShrincsNetworkAddresses {
 // signature is the fixed `PK ‖ PQ` layout. It is the generation this SDK build
 // encodes for and the `default` entry below. The V5 verifier pair and the
 // `-beta.4` implementations are live on Base Sepolia and OP Sepolia
-// (2026-12-08) and on Base mainnet and Ethereum (2026-12-11).
+// (2026-12-08), on Base mainnet and Ethereum (2026-12-11), and on BNB Chain
+// (2026-12-14, WalletFactory and wallet implementation only, no paymaster).
 //
 // Derived for the canonical operator `0xc68B64770Da7914DEb0EF238b048a0Bf3B5f6A26`
 // and deployed via `script/02_DeployShrincs.s.sol`, or via
@@ -133,6 +134,8 @@ const SHRINCS_SUPPORTED_CHAIN_IDS: ReadonlySet<number> = new Set<number>([
   CHAIN_IDS.BASE_SEPOLIA,
   CHAIN_IDS.OPTIMISM,
   CHAIN_IDS.OPTIMISM_SEPOLIA,
+  CHAIN_IDS.BSC,
+  CHAIN_IDS.BSC_TESTNET,
   CHAIN_IDS.MIDL_TESTNET,
 ]);
 

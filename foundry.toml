@@ -67,6 +67,8 @@ op_sepolia = "${API_URL_OP_SEPOLIA}"
 mainnet = "${API_URL_MAINNET}"
 base = "${API_URL_BASE}"
 optimism = "${API_URL_OPTIMISM}"
+bsc = "${API_URL_BSC}"
+bsc_testnet = "${API_URL_BSC_TESTNET}"
 
 [etherscan]
 mainnet = { key = "${ETHERSCAN_API_KEY}", chain = 1 }
@@ -75,3 +77,5 @@ base = { key = "${ETHERSCAN_API_KEY}", chain = 8453 }
 base_sepolia = { key = "${ETHERSCAN_API_KEY}", chain = 84532 }
 optimism = { key = "${ETHERSCAN_API_KEY}", chain = 10 }
 op_sepolia = { key = "${ETHERSCAN_API_KEY}", chain = 11155420 }
+bsc = { key = "${ETHERSCAN_API_KEY}", chain = 56 }
+bsc_testnet = { key = "${ETHERSCAN_API_KEY}", chain = 97 }

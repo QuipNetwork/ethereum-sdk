@@ -14,6 +14,12 @@
        deploy-factory-base deploy-shrincs-base vet-impl-base \
        dryrun-latest-impls-base deploy-latest-impls-base \
        dryrun-latest-impls-mainnet deploy-latest-impls-mainnet \
+       predict-bsc dryrun-factory-bsc deploy-factory-bsc \
+       dryrun-shrincs-wallet-bsc deploy-shrincs-wallet-bsc \
+       dryrun-shrincs-bsc deploy-shrincs-bsc vet-impl-bsc \
+       predict-bsc-testnet dryrun-factory-bsc-testnet deploy-factory-bsc-testnet \
+       dryrun-shrincs-wallet-bsc-testnet deploy-shrincs-wallet-bsc-testnet \
+       dryrun-shrincs-bsc-testnet deploy-shrincs-bsc-testnet vet-impl-bsc-testnet \
        fund-deployer drain-deployer balance \
        storage-layout-snapshot storage-layout-check
 
@@ -378,6 +384,102 @@ deploy-latest-impls-mainnet:
 	@$(WITH_DEPLOY_ENV) forge script script/DeployLatestImplementations.s.sol \
 	  --rpc-url mainnet \
 	  --broadcast --verify
+
+# ── BNB Chain MAINNET (56) ──────────────────────────────────────
+# Real funds; fees are in BNB. Same rules as the other mainnets: `API_URL_BSC`
+# must be a keyed provider, dry-run FIRST and compare the printed addresses to
+# the Live table in DEPLOYMENTS.md (they are chain-independent), then broadcast.
+# The SHRINCS verifier pair is deployed from hashsigs-solidity's own scripts
+# BEFORE step 2. `MAX_FEE` is a factory-implementation immutable in native
+# units (wei of BNB here): set it deliberately for this chain before
+# `deploy-factory-bsc`. The sunset WOTS+ targets are deliberately not mirrored.
+
+predict-bsc:
+	forge script script/PredictAddresses.s.sol --rpc-url bsc
+
+dryrun-factory-bsc:
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
+	  --rpc-url bsc \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-factory-bsc:
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
+	  --rpc-url bsc \
+	  --broadcast --verify
+
+# Wallet implementation + vetting, no ShrincsPaymaster.
+dryrun-shrincs-wallet-bsc:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol \
+	  --rpc-url bsc \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-shrincs-wallet-bsc:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol \
+	  --rpc-url bsc \
+	  --broadcast --verify
+
+# Full step 2 (wallet implementation + ShrincsPaymaster). Needs a verifier key
+# generated for THIS chain id (`scripts/gen-shrincs-paymaster-verifier.mjs`);
+# never reuse another chain's bundle.
+dryrun-shrincs-bsc:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url bsc \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-shrincs-bsc:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url bsc \
+	  --broadcast --verify
+
+vet-impl-bsc:
+	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
+	  --rpc-url bsc \
+	  --broadcast
+
+# ── BNB Chain testnet (97) ──────────────────────────────────────
+# `API_URL_BSC_TESTNET` is the RPC endpoint. Same flow as BNB Chain mainnet.
+
+predict-bsc-testnet:
+	forge script script/PredictAddresses.s.sol --rpc-url bsc_testnet
+
+dryrun-factory-bsc-testnet:
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
+	  --rpc-url bsc_testnet \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-factory-bsc-testnet:
+	@$(WITH_DEPLOY_ENV) forge script script/01_DeployFactory.s.sol \
+	  --rpc-url bsc_testnet \
+	  --broadcast --verify
+
+# Wallet implementation + vetting, no ShrincsPaymaster.
+dryrun-shrincs-wallet-bsc-testnet:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol \
+	  --rpc-url bsc_testnet \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-shrincs-wallet-bsc-testnet:
+	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol \
+	  --rpc-url bsc_testnet \
+	  --broadcast --verify
+
+# Full step 2 (wallet implementation + ShrincsPaymaster). Needs a verifier key
+# generated for THIS chain id (`scripts/gen-shrincs-paymaster-verifier.mjs`);
+# never reuse another chain's bundle.
+dryrun-shrincs-bsc-testnet:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url bsc_testnet \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-shrincs-bsc-testnet:
+	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url bsc_testnet \
+	  --broadcast --verify
+
+vet-impl-bsc-testnet:
+	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
+	  --rpc-url bsc_testnet \
+	  --broadcast
 
 # ── Utility Scripts ───────────────────────────────────────────────
 

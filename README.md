@@ -94,6 +94,8 @@ Network aliases must match `[rpc_endpoints]` in `foundry.toml`:
 | `mainnet` | Ethereum Mainnet | 1 |
 | `base` | Base Mainnet | 8453 |
 | `optimism` | Optimism Mainnet | 10 |
+| `bsc` | BNB Chain Mainnet | 56 |
+| `bsc_testnet` | BNB Chain Testnet | 97 |
 
 MIDL Testnet (chain 777) uses a different toolchain — see [MIDL-DEPLOYMENT.md](MIDL-DEPLOYMENT.md).
 

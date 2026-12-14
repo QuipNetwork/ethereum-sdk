@@ -90,6 +90,8 @@ export const CHAIN_IDS = {
   BASE_SEPOLIA: 84532,
   OPTIMISM: 10,
   OPTIMISM_SEPOLIA: 11155420,
+  BSC: 56,
+  BSC_TESTNET: 97,
 } as const;
 
 /// Chains that share the deterministic CREATE3 deployment addresses captured
@@ -110,6 +112,8 @@ const SHARED_DEPLOYMENT_CHAIN_IDS: ReadonlySet<number> = new Set<number>([
   CHAIN_IDS.BASE_SEPOLIA,
   CHAIN_IDS.OPTIMISM,
   CHAIN_IDS.OPTIMISM_SEPOLIA,
+  CHAIN_IDS.BSC,
+  CHAIN_IDS.BSC_TESTNET,
 ]);
 
 /**
