@@ -79,6 +79,13 @@ interface ICreationFeeSponsor {
         Rotation[] calldata rotations
     ) external returns (address);
 
+    /// @notice Applies `rotations` in order without deploying a wallet, so anyone can bring a
+    ///         chain that has seen no recent deploys up to the current sponsor key.
+    /// @dev Permissionless: each rotation is authorized by its own signature. A rotation that does
+    ///      not verify under the key in force at its turn is skipped, never reverted.
+    /// @param rotations Rotations to apply, oldest first.
+    function rotate(Rotation[] calldata rotations) external;
+
     /// @notice Sends `amount` wei of the sponsor's balance to `to`. Owner only.
     /// @param to The recipient.
     /// @param amount The amount in wei.

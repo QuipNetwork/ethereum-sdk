@@ -79,9 +79,7 @@ contract CreationFeeSponsor is ICreationFeeSponsor, Ownable {
         UXMSS.Signature calldata ticket,
         Rotation[] calldata rotations
     ) external returns (address) {
-        for (uint256 i; i < rotations.length; ++i) {
-            _rotate(rotations[i]);
-        }
+        _applyRotations(rotations);
         if (
             !UXMSS.verify(
                 pkSeed,
@@ -100,6 +98,11 @@ contract CreationFeeSponsor is ICreationFeeSponsor, Ownable {
                 payable(msg.sender),
                 payload
             );
+    }
+
+    /// @inheritdoc ICreationFeeSponsor
+    function rotate(Rotation[] calldata rotations) external {
+        _applyRotations(rotations);
     }
 
     /// @inheritdoc ICreationFeeSponsor
@@ -149,6 +152,12 @@ contract CreationFeeSponsor is ICreationFeeSponsor, Ownable {
     /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
     /*                   PRIVATE FUNCTIONS                    */
     /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    function _applyRotations(Rotation[] calldata rotations) private {
+        for (uint256 i; i < rotations.length; ++i) {
+            _rotate(rotations[i]);
+        }
+    }
 
     function _rotate(Rotation calldata rotation) private {
         if (
