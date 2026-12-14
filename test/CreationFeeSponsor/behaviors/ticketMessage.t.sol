@@ -5,7 +5,7 @@ import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
 
 contract CreationFeeSponsor_ticketMessage is CreationFeeSponsorTest {
-    function test_ticketMessage_bindsTagChainSponsorKeyVersionWalletAndCommitment()
+    function test_ticketMessage_bindsTagChainSponsorWalletAndCommitment()
         public
         view
     {
@@ -16,7 +16,6 @@ contract CreationFeeSponsor_ticketMessage is CreationFeeSponsorTest {
                     keccak256("quip.CreationFeeSponsor.ticket.v1"),
                     block.chainid,
                     address(sponsor),
-                    uint256(1),
                     ALICE,
                     ALICE_IDENTITY
                 )
@@ -24,26 +23,18 @@ contract CreationFeeSponsor_ticketMessage is CreationFeeSponsorTest {
         );
     }
 
-    function test_ticketMessage_changesWhenTheTicketKeyIsReplaced() public {
-        bytes32 before = sponsor.ticketMessage(ALICE, ALICE_IDENTITY);
-
-        _installTicketKey(_keygen("replacement-ticket-key", MAX_TICKETS));
-
-        assertTrue(sponsor.ticketMessage(ALICE, ALICE_IDENTITY) != before);
-    }
-
     function test_ticketMessage_matchesThePinnedVector() public {
         address pinnedSponsor = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
         deployCodeTo(
             "CreationFeeSponsor.sol:CreationFeeSponsor",
-            abi.encode(address(factory), OWNER),
+            abi.encode(
+                address(factory),
+                OWNER,
+                bytes32(0),
+                bytes32(0),
+                uint32(0)
+            ),
             pinnedSponsor
-        );
-        vm.prank(OWNER);
-        CreationFeeSponsor(payable(pinnedSponsor)).setTicketKey(
-            bytes32(uint256(1)),
-            bytes32(uint256(2)),
-            1
         );
         vm.chainId(8453);
 
@@ -52,7 +43,7 @@ contract CreationFeeSponsor_ticketMessage is CreationFeeSponsorTest {
                 0x2F6450F5E4228819e85E6395b72552372b344140,
                 0xabababababababababababababababababababababababababababababababab
             ),
-            0xcec7b3e8677cf349bfbc4162b757431364901ef23f974e02b3f1fbd84e1d7b8f
+            0x5755fef94e7956b75d7da4cead05e1f981c0a1612629601083318c3970a39d3a
         );
     }
 }

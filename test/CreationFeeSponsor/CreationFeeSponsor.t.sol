@@ -40,15 +40,10 @@ contract CreationFeeSponsorTest is Test {
         factory.setCreationFee(CREATION_FEE);
         vm.stopPrank();
 
-        sponsor = new CreationFeeSponsor(
-            IWalletFactory(address(factory)),
-            OWNER
-        );
+        ticketKey = _keygen("sponsor-ticket-key", MAX_TICKETS);
+        sponsor = _deploySponsor();
         vm.deal(address(sponsor), SPONSOR_BALANCE);
         vm.deal(ALICE, 1 ether);
-
-        ticketKey = _keygen("sponsor-ticket-key", MAX_TICKETS);
-        _installTicketKey(ticketKey);
     }
 
     function test_setUp() public view virtual {
@@ -59,7 +54,6 @@ contract CreationFeeSponsorTest is Test {
         assertEq(sponsor.pkSeed(), ticketKey.statefulPkSeed);
         assertEq(sponsor.root(), ticketKey.statefulRoot);
         assertEq(sponsor.maxSignatures(), MAX_TICKETS);
-        assertEq(sponsor.keyVersion(), 1);
     }
 
     function _keygen(
@@ -69,6 +63,17 @@ contract CreationFeeSponsorTest is Test {
         bool ok;
         (key, , ok) = SHRINCSTestSigner.keygen(seed, maxSignatures);
         require(ok, "ticket keygen failed");
+    }
+
+    function _deploySponsor() internal returns (CreationFeeSponsor) {
+        return
+            new CreationFeeSponsor(
+                IWalletFactory(address(factory)),
+                OWNER,
+                ticketKey.statefulPkSeed,
+                ticketKey.statefulRoot,
+                ticketKey.maxStatefulSignatures
+            );
     }
 
     function _installTicketKey(SHRINCS.SigningKey memory key) internal {

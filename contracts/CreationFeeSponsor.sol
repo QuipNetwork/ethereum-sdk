@@ -23,16 +23,6 @@ import {IWalletFactory} from "./interfaces/IWalletFactory.sol";
 
 contract CreationFeeSponsor is Ownable {
     error InvalidTicket();
-    error ZeroMaxSignatures();
-    error TicketTreeSpent(bytes32 treeId);
-
-    event TicketKeySet(
-        bytes32 indexed treeId,
-        bytes32 pkSeed,
-        bytes32 root,
-        uint32 maxSignatures,
-        uint256 keyVersion
-    );
 
     bytes32 public constant TICKET_TAG =
         keccak256("quip.CreationFeeSponsor.ticket.v1");
@@ -42,12 +32,19 @@ contract CreationFeeSponsor is Ownable {
     bytes32 public pkSeed;
     bytes32 public root;
     uint32 public maxSignatures;
-    uint256 public keyVersion;
-    mapping(bytes32 treeId => bool) public spentTicketTrees;
 
-    constructor(IWalletFactory factory, address initialOwner) {
+    constructor(
+        IWalletFactory factory,
+        address initialOwner,
+        bytes32 pkSeed_,
+        bytes32 root_,
+        uint32 maxSignatures_
+    ) {
         FACTORY = factory;
         _initializeOwner(initialOwner);
+        pkSeed = pkSeed_;
+        root = root_;
+        maxSignatures = maxSignatures_;
     }
 
     receive() external payable {}
@@ -57,16 +54,9 @@ contract CreationFeeSponsor is Ownable {
         bytes32 root_,
         uint32 maxSignatures_
     ) external onlyOwner {
-        if (maxSignatures_ == 0) revert ZeroMaxSignatures();
-        bytes32 treeId = keccak256(abi.encodePacked(pkSeed_, root_));
-        if (spentTicketTrees[treeId]) revert TicketTreeSpent(treeId);
-        spentTicketTrees[treeId] = true;
         pkSeed = pkSeed_;
         root = root_;
         maxSignatures = maxSignatures_;
-        uint256 nextVersion = keyVersion + 1;
-        keyVersion = nextVersion;
-        emit TicketKeySet(treeId, pkSeed_, root_, maxSignatures_, nextVersion);
     }
 
     function deployWallet(
@@ -109,7 +99,6 @@ contract CreationFeeSponsor is Ownable {
                     TICKET_TAG,
                     block.chainid,
                     address(this),
-                    keyVersion,
                     wallet,
                     commitment
                 )

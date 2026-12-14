@@ -16,7 +16,8 @@ contract CreationFeeSponsor_deployWalletGas is CreationFeeSponsorTest {
 
     function test_setUp() public view override {
         assertEq(sponsor.maxSignatures(), GAS_TICKETS);
-        assertEq(sponsor.keyVersion(), 2);
+        assertEq(sponsor.pkSeed(), ticketKey.statefulPkSeed);
+        assertEq(sponsor.root(), ticketKey.statefulRoot);
     }
 
     function test_simulation_deployWalletGasAtLeaf1() public {

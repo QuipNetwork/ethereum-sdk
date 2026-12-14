@@ -88,24 +88,13 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         assertEq(factory.walletOwner(factory.wallets(ALICE_IDENTITY)), ALICE);
     }
 
-    function test_deployWallet_revertsWhen_noTicketKeyIsInstalled() public {
-        CreationFeeSponsor fresh = new CreationFeeSponsor(
-            IWalletFactory(address(factory)),
-            OWNER
-        );
-        vm.deal(address(fresh), SPONSOR_BALANCE);
-        assertEq(fresh.keyVersion(), 0);
-        assertEq(fresh.maxSignatures(), 0);
-        assertEq(fresh.root(), bytes32(0));
-        UXMSS.Signature memory ticket = _signTicket(
-            ticketKey,
-            1,
-            fresh.ticketMessage(ALICE, ALICE_IDENTITY)
-        );
+    function test_deployWallet_revertsWhen_theTicketKeyIsCleared() public {
+        UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
+        vm.prank(OWNER);
+        sponsor.setTicketKey(bytes32(0), bytes32(0), 0);
 
         vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
-        vm.prank(ALICE);
-        fresh.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
+        _deployAs(ALICE, ALICE_IDENTITY, ticket);
     }
 
     function test_deployWallet_revertsWhen_ticketIsSignedByAnotherKey() public {
@@ -192,10 +181,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         public
     {
         UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
-        CreationFeeSponsor otherSponsor = new CreationFeeSponsor(
-            IWalletFactory(address(factory)),
-            OWNER
-        );
+        CreationFeeSponsor otherSponsor = _deploySponsor();
         vm.deal(address(otherSponsor), SPONSOR_BALANCE);
 
         vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
