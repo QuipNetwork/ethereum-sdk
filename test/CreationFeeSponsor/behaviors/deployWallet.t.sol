@@ -202,22 +202,6 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         assertEq(sponsor.root(), ticketKey.statefulRoot);
     }
 
-    function test_deployWallet_revertsWhen_ticketIsSignedByARotatedOutKey()
-        public
-    {
-        SHRINCS.SigningKey memory next = _keygen("next-key");
-        _deployAs(
-            ALICE,
-            ALICE_IDENTITY,
-            _ticketFrom(next, ALICE, ALICE_IDENTITY),
-            _oneRotation(_rotation(ticketKey, 62, next, sponsor))
-        );
-        UXMSS.Signature memory oldKeyTicket = _ticket(2, BOB, ALICE_IDENTITY);
-
-        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
-        _deployAs(BOB, ALICE_IDENTITY, oldKeyTicket);
-    }
-
     function test_deployWallet_skipsARotationAtATicketLeaf() public {
         _expectRotationSkipped(sponsor.TICKET_LEAVES(), sponsor);
     }
@@ -261,6 +245,22 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         assertEq(factory.walletOwner(wallet), ALICE);
         assertEq(sponsor.pkSeed(), ticketKey.statefulPkSeed);
         assertEq(sponsor.root(), ticketKey.statefulRoot);
+    }
+
+    function test_deployWallet_revertsWhen_ticketIsSignedByARotatedOutKey()
+        public
+    {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+        _deployAs(
+            ALICE,
+            ALICE_IDENTITY,
+            _ticketFrom(next, ALICE, ALICE_IDENTITY),
+            _oneRotation(_rotation(ticketKey, 62, next, sponsor))
+        );
+        UXMSS.Signature memory oldKeyTicket = _ticket(2, BOB, ALICE_IDENTITY);
+
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
+        _deployAs(BOB, ALICE_IDENTITY, oldKeyTicket);
     }
 
     function test_deployWallet_revertsWhen_ticketWasIssuedToAnotherUser()
