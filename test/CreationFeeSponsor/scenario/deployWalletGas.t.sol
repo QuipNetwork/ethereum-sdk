@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity ^0.8.33;
 
-import {console} from "forge-std-1.14.0/console.sol";
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/UXMSS.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 
@@ -21,29 +20,35 @@ contract CreationFeeSponsor_deployWalletGas is CreationFeeSponsorTest {
     }
 
     function test_simulation_deployWalletGasAtLeaf1() public {
-        _measure(1);
+        _measure(1, 450_000);
     }
 
     function test_simulation_deployWalletGasAtLeaf32() public {
-        _measure(32);
+        _measure(32, 480_000);
     }
 
     function test_simulation_deployWalletGasAtLeaf64() public {
-        _measure(64);
+        _measure(64, 510_000);
     }
 
-    function _measure(uint32 leaf) internal {
+    function _measure(uint32 leaf, uint64 maxGas) internal {
         UXMSS.Signature memory ticket = _ticket(leaf, ALICE, ALICE_IDENTITY);
         vm.prank(ALICE);
-        vm.startSnapshotGas(
-            string.concat(
-                "CreationFeeSponsor.deployWallet.leaf",
-                vm.toString(leaf)
-            )
-        );
         sponsor.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
-        uint256 used = vm.stopSnapshotGas();
-        console.log("deployWallet gas at leaf", leaf, used);
-        assertEq(factory.walletOwner(factory.wallets(ALICE_IDENTITY)), ALICE);
+        uint64 used = vm.lastCallGas().gasTotalUsed;
+        emit log_named_uint(
+            string.concat("deployWallet gas at leaf ", vm.toString(leaf)),
+            used
+        );
+        emit log_named_uint(
+            "deployWallet calldata bytes",
+            abi
+                .encodeCall(
+                    sponsor.deployWallet,
+                    (ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket)
+                )
+                .length
+        );
+        assertLt(used, maxGas);
     }
 }

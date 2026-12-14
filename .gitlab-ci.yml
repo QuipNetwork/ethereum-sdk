@@ -152,6 +152,7 @@ lint:
       - SHARD: "test/WalletFactory/**"
       - SHARD: "test/{ShrincsWalletCodec,script}/**"
       - SHARD: "test/deprecated/**"
+      - SHARD: "test/CreationFeeSponsor/**"
   script:
     - forge test --match-path "$SHARD" --no-match-path "$FORGE_FORK_GLOB" --no-match-contract Invariant
 
