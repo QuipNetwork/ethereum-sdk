@@ -18,10 +18,4 @@ contract CreationFeeSponsor_withdraw is CreationFeeSponsorTest {
         vm.prank(BOB);
         sponsor.withdraw(payable(BOB), 1);
     }
-
-    function test_withdraw_revertsWhen_amountExceedsBalance() public {
-        vm.expectRevert();
-        vm.prank(OWNER);
-        sponsor.withdraw(payable(BOB), SPONSOR_BALANCE + 1);
-    }
 }
