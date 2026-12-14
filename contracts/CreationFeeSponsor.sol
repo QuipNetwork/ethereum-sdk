@@ -25,7 +25,6 @@ contract CreationFeeSponsor is Ownable {
     error InvalidTicket();
     error ZeroMaxSignatures();
     error TicketTreeSpent(bytes32 treeId);
-    error TicketLeafUsed(uint32 leaf);
 
     event TicketKeySet(
         bytes32 indexed treeId,
@@ -45,8 +44,6 @@ contract CreationFeeSponsor is Ownable {
     uint32 public maxSignatures;
     uint256 public keyVersion;
     mapping(bytes32 treeId => bool) public spentTicketTrees;
-    mapping(uint256 version => mapping(uint256 word => uint256 bits))
-        private _usedTicketLeaves;
 
     constructor(IWalletFactory factory, address initialOwner) {
         FACTORY = factory;
@@ -89,7 +86,6 @@ contract CreationFeeSponsor is Ownable {
         ) {
             revert InvalidTicket();
         }
-        _markTicketLeafUsed(uint32(ticket.authPath.length));
         return
             FACTORY.deploySpecificWalletProxy{value: FACTORY.creationFee()}(
                 commitment,
@@ -118,16 +114,5 @@ contract CreationFeeSponsor is Ownable {
                     commitment
                 )
             );
-    }
-
-    function isTicketLeafUsed(uint32 leaf) public view returns (bool) {
-        return
-            (_usedTicketLeaves[keyVersion][leaf >> 8] >> (leaf & 0xff)) & 1 ==
-            1;
-    }
-
-    function _markTicketLeafUsed(uint32 leaf) internal {
-        if (isTicketLeafUsed(leaf)) revert TicketLeafUsed(leaf);
-        _usedTicketLeaves[keyVersion][leaf >> 8] |= uint256(1) << (leaf & 0xff);
     }
 }
