@@ -39,7 +39,13 @@ contract CreationFeeSponsor_typescriptTicket is CreationFeeSponsorTest {
 
         vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
         vm.prank(ALICE);
-        sponsor.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
+        sponsor.deployWallet(
+            ALICE_IDENTITY,
+            IMPL_INDEX,
+            PAYLOAD,
+            ticket,
+            new CreationFeeSponsor.Rotation[](0)
+        );
     }
 
     function test_simulation_typescriptTicketAtTheFirstLeafIsAccepted() public {
@@ -53,7 +59,13 @@ contract CreationFeeSponsor_typescriptTicket is CreationFeeSponsorTest {
         );
         uint256 balanceBefore = address(sponsor).balance;
         vm.prank(ALICE);
-        sponsor.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
+        sponsor.deployWallet(
+            ALICE_IDENTITY,
+            IMPL_INDEX,
+            PAYLOAD,
+            ticket,
+            new CreationFeeSponsor.Rotation[](0)
+        );
         assertEq(address(sponsor).balance, balanceBefore - CREATION_FEE);
     }
 }

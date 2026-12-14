@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity ^0.8.33;
 
+import {SHRINCS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/SHRINCS.sol";
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/UXMSS.sol";
 import {CREATE3} from "solady-0.1.26/src/utils/CREATE3.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
@@ -12,8 +13,47 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         bytes32 commitment,
         UXMSS.Signature memory ticket
     ) internal returns (address) {
+        return _deployAs(user, commitment, ticket, _noRotations());
+    }
+
+    function _deployAs(
+        address user,
+        bytes32 commitment,
+        UXMSS.Signature memory ticket,
+        CreationFeeSponsor.Rotation[] memory rotations
+    ) internal returns (address) {
         vm.prank(user);
-        return sponsor.deployWallet(commitment, IMPL_INDEX, PAYLOAD, ticket);
+        return
+            sponsor.deployWallet(
+                commitment,
+                IMPL_INDEX,
+                PAYLOAD,
+                ticket,
+                rotations
+            );
+    }
+
+    function _noRotations()
+        internal
+        pure
+        returns (CreationFeeSponsor.Rotation[] memory)
+    {
+        return new CreationFeeSponsor.Rotation[](0);
+    }
+
+    function _oneRotation(
+        CreationFeeSponsor.Rotation memory rotation
+    ) internal pure returns (CreationFeeSponsor.Rotation[] memory rotations) {
+        rotations = new CreationFeeSponsor.Rotation[](1);
+        rotations[0] = rotation;
+    }
+
+    function _ticketFrom(
+        SHRINCS.SigningKey memory key,
+        address user,
+        bytes32 commitment
+    ) internal view returns (UXMSS.Signature memory) {
+        return _signTicket(key, 1, sponsor.ticketMessage(user, commitment));
     }
 
     function test_deployWallet_deploysTheUsersWalletPayingTheCurrentFee()
@@ -44,6 +84,122 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         assertEq(address(sponsor).balance, SPONSOR_BALANCE - fee);
         assertEq(address(factory).balance, fee);
         assertEq(ALICE.balance, aliceBefore);
+    }
+
+    function test_deployWallet_appliesARotationBeforeCheckingTheTicket()
+        public
+    {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+
+        _deployAs(
+            ALICE,
+            ALICE_IDENTITY,
+            _ticketFrom(next, ALICE, ALICE_IDENTITY),
+            _oneRotation(_rotation(ticketKey, 62, next, sponsor))
+        );
+
+        assertEq(sponsor.pkSeed(), next.statefulPkSeed);
+        assertEq(sponsor.root(), next.statefulRoot);
+    }
+
+    function test_deployWallet_appliesPendingRotationsInOrder() public {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+        SHRINCS.SigningKey memory last = _keygen("last-key");
+        CreationFeeSponsor.Rotation[]
+            memory rotations = new CreationFeeSponsor.Rotation[](2);
+        rotations[0] = _rotation(ticketKey, 64, next, sponsor);
+        rotations[1] = _rotation(next, 63, last, sponsor);
+
+        _deployAs(
+            ALICE,
+            ALICE_IDENTITY,
+            _ticketFrom(last, ALICE, ALICE_IDENTITY),
+            rotations
+        );
+
+        assertEq(sponsor.root(), last.statefulRoot);
+    }
+
+    function test_deployWallet_acceptsARotationSignedWithoutAChainId() public {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+        CreationFeeSponsor.Rotation memory rotation = _rotation(
+            ticketKey,
+            62,
+            next,
+            sponsor
+        );
+        vm.chainId(block.chainid + 1);
+
+        _deployAs(
+            ALICE,
+            ALICE_IDENTITY,
+            _ticketFrom(next, ALICE, ALICE_IDENTITY),
+            _oneRotation(rotation)
+        );
+
+        assertEq(sponsor.root(), next.statefulRoot);
+    }
+
+    function test_deployWallet_revertsWhen_ticketIsSignedByARotatedOutKey()
+        public
+    {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+        _deployAs(
+            ALICE,
+            ALICE_IDENTITY,
+            _ticketFrom(next, ALICE, ALICE_IDENTITY),
+            _oneRotation(_rotation(ticketKey, 62, next, sponsor))
+        );
+        UXMSS.Signature memory oldKeyTicket = _ticket(2, BOB, ALICE_IDENTITY);
+
+        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        _deployAs(BOB, ALICE_IDENTITY, oldKeyTicket);
+    }
+
+    function test_deployWallet_revertsWhen_rotationUsesATicketLeaf() public {
+        _expectInvalidRotation(sponsor.TICKET_LEAVES(), sponsor);
+    }
+
+    function test_deployWallet_revertsWhen_rotationWasSignedForAnotherSponsor()
+        public
+    {
+        _expectInvalidRotation(62, _deploySponsor());
+    }
+
+    function test_deployWallet_revertsWhen_rotationNamesAnUnsignedKey() public {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+        SHRINCS.SigningKey memory attacker = _keygen("attacker-key");
+        UXMSS.Signature memory ticket = _ticketFrom(
+            attacker,
+            ALICE,
+            ALICE_IDENTITY
+        );
+        CreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
+            _rotation(ticketKey, 62, next, sponsor)
+        );
+        rotations[0].pkSeed = attacker.statefulPkSeed;
+        rotations[0].root = attacker.statefulRoot;
+
+        vm.expectRevert(CreationFeeSponsor.InvalidRotation.selector);
+        _deployAs(ALICE, ALICE_IDENTITY, ticket, rotations);
+    }
+
+    function _expectInvalidRotation(
+        uint32 leaf,
+        CreationFeeSponsor signedFor
+    ) internal {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+        UXMSS.Signature memory ticket = _ticketFrom(
+            next,
+            ALICE,
+            ALICE_IDENTITY
+        );
+        CreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
+            _rotation(ticketKey, leaf, next, signedFor)
+        );
+
+        vm.expectRevert(CreationFeeSponsor.InvalidRotation.selector);
+        _deployAs(ALICE, ALICE_IDENTITY, ticket, rotations);
     }
 
     function test_deployWallet_revertsWhen_ticketWasIssuedToAnotherUser()
@@ -83,7 +239,13 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
 
         vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
         vm.prank(ALICE);
-        otherSponsor.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
+        otherSponsor.deployWallet(
+            ALICE_IDENTITY,
+            IMPL_INDEX,
+            PAYLOAD,
+            ticket,
+            _noRotations()
+        );
     }
 
     function test_deployWallet_revertsWhen_ticketUsesARotationLeaf() public {

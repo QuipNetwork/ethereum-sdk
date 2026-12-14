@@ -23,9 +23,18 @@ import {IWalletFactory} from "./interfaces/IWalletFactory.sol";
 
 contract CreationFeeSponsor is Ownable {
     error InvalidTicket();
+    error InvalidRotation();
+
+    struct Rotation {
+        bytes32 pkSeed;
+        bytes32 root;
+        UXMSS.Signature signature;
+    }
 
     bytes32 private constant TICKET_TAG =
         keccak256("quip.CreationFeeSponsor.ticket.v1");
+    bytes32 private constant ROTATION_TAG =
+        keccak256("quip.CreationFeeSponsor.rotation.v1");
 
     uint32 public constant MAX_SIGNATURES = 64;
     uint32 public constant TICKET_LEAVES = MAX_SIGNATURES - 3;
@@ -53,8 +62,12 @@ contract CreationFeeSponsor is Ownable {
         bytes32 commitment,
         uint256 implementationIndex,
         bytes calldata payload,
-        UXMSS.Signature calldata ticket
+        UXMSS.Signature calldata ticket,
+        Rotation[] calldata rotations
     ) external returns (address) {
+        for (uint256 i; i < rotations.length; ++i) {
+            _rotate(rotations[i]);
+        }
         if (
             !UXMSS.verify(
                 pkSeed,
@@ -79,6 +92,23 @@ contract CreationFeeSponsor is Ownable {
         SafeTransferLib.safeTransferETH(to, amount);
     }
 
+    function rotationMessage(
+        bytes32 currentRoot,
+        bytes32 newPkSeed,
+        bytes32 newRoot
+    ) public view returns (bytes32) {
+        return
+            keccak256(
+                abi.encode(
+                    ROTATION_TAG,
+                    address(this),
+                    currentRoot,
+                    newPkSeed,
+                    newRoot
+                )
+            );
+    }
+
     function ticketMessage(
         address wallet,
         bytes32 commitment
@@ -93,5 +123,24 @@ contract CreationFeeSponsor is Ownable {
                     commitment
                 )
             );
+    }
+
+    function _rotate(Rotation calldata rotation) private {
+        if (
+            rotation.signature.authPath.length <= TICKET_LEAVES ||
+            !UXMSS.verify(
+                pkSeed,
+                root,
+                MAX_SIGNATURES,
+                abi.encodePacked(
+                    rotationMessage(root, rotation.pkSeed, rotation.root)
+                ),
+                rotation.signature
+            )
+        ) {
+            revert InvalidRotation();
+        }
+        pkSeed = rotation.pkSeed;
+        root = rotation.root;
     }
 }

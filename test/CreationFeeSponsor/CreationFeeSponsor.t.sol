@@ -100,4 +100,26 @@ contract CreationFeeSponsorTest is Test {
                 sponsor.ticketMessage(user, commitment)
             );
     }
+
+    function _rotation(
+        SHRINCS.SigningKey memory from,
+        uint32 leaf,
+        SHRINCS.SigningKey memory to,
+        CreationFeeSponsor target
+    ) internal view returns (CreationFeeSponsor.Rotation memory) {
+        return
+            CreationFeeSponsor.Rotation({
+                pkSeed: to.statefulPkSeed,
+                root: to.statefulRoot,
+                signature: _signTicket(
+                    from,
+                    leaf,
+                    target.rotationMessage(
+                        from.statefulRoot,
+                        to.statefulPkSeed,
+                        to.statefulRoot
+                    )
+                )
+            });
+    }
 }
