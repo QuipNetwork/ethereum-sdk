@@ -14,6 +14,10 @@
        deploy-factory-base deploy-shrincs-base vet-impl-base \
        dryrun-latest-impls-base deploy-latest-impls-base \
        dryrun-latest-impls-mainnet deploy-latest-impls-mainnet \
+       deploy-sponsor dryrun-sponsor-base-sepolia deploy-sponsor-base-sepolia \
+       dryrun-sponsor-op-sepolia deploy-sponsor-op-sepolia \
+       dryrun-sponsor-base deploy-sponsor-base \
+       dryrun-sponsor-mainnet deploy-sponsor-mainnet \
        fund-deployer drain-deployer balance \
        storage-layout-snapshot storage-layout-check
 
@@ -145,6 +149,9 @@ deploy-factory:
 deploy-shrincs:
 	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol --rpc-url $$RPC_URL --broadcast
 
+deploy-sponsor:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol --rpc-url $$RPC_URL --broadcast
+
 # Wallet impl + vetting only (no ShrincsPaymaster) — see DeployShrincsWallet.s.sol
 deploy-shrincs-wallet:
 	@$(WITH_DEPLOY_ENV) forge script script/DeployShrincsWallet.s.sol --rpc-url $$RPC_URL --broadcast
@@ -187,6 +194,10 @@ predict-addresses:
 #                           vet-impl-* ONLY — deploy-shrincs-* derives the
 #                           canonical address from DEPLOY_OPERATOR, no override)
 #   IMPLEMENTATION          wallet impl address to vet (vet-impl-* only)
+#   SPONSOR_OWNER / SPONSOR_PK_SEED / SPONSOR_ROOT   CreationFeeSponsor
+#                           constructor (deploy-sponsor-* only)
+#   SPONSOR_SALT_LABEL      optional; defaults to the canonical salt. Any
+#                           other value lands at a non-canonical address
 #   API_URL_BASE_SEPOLIA    https://… RPC endpoint
 #   ETHERSCAN_API_KEY       Etherscan v2 key (used for --verify)
 
@@ -214,6 +225,16 @@ dryrun-shrincs-base-sepolia:
 
 deploy-shrincs-base-sepolia:
 	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url base_sepolia \
+	  --broadcast --verify
+
+dryrun-sponsor-base-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
+	  --rpc-url base_sepolia \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-sponsor-base-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
 	  --rpc-url base_sepolia \
 	  --broadcast --verify
 
@@ -257,6 +278,16 @@ dryrun-shrincs-op-sepolia:
 
 deploy-shrincs-op-sepolia:
 	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url op_sepolia \
+	  --broadcast --verify
+
+dryrun-sponsor-op-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
+	  --rpc-url op_sepolia \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-sponsor-op-sepolia:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
 	  --rpc-url op_sepolia \
 	  --broadcast --verify
 
@@ -312,6 +343,16 @@ deploy-shrincs-base:
 	  --rpc-url base \
 	  --broadcast --verify
 
+dryrun-sponsor-base:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
+	  --rpc-url base \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-sponsor-base:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
+	  --rpc-url base \
+	  --broadcast --verify
+
 vet-impl-base:
 	@$(WITH_DEPLOY_ENV) forge script script/VetImplementation.s.sol \
 	  --rpc-url base \
@@ -360,6 +401,16 @@ deploy-factory-mainnet:
 
 deploy-shrincs-mainnet:
 	@$(WITH_DEPLOY_ENV) forge script script/02_DeployShrincs.s.sol \
+	  --rpc-url mainnet \
+	  --broadcast --verify
+
+dryrun-sponsor-mainnet:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
+	  --rpc-url mainnet \
+	  --sender $(DEPLOY_OPERATOR)
+
+deploy-sponsor-mainnet:
+	@$(WITH_DEPLOY_ENV) forge script script/03_DeployCreationFeeSponsor.s.sol \
 	  --rpc-url mainnet \
 	  --broadcast --verify
 

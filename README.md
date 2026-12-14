@@ -161,7 +161,7 @@ npm publish
 
 ## Deployment
 
-EVM deployments go through Foundry scripts in `script/`, driven by the Makefile. The live flow is two NUMBERED scripts run in order — `01_DeployFactory.s.sol`, then `02_DeployShrincs.s.sol` — both idempotent. Each step writes a broadcast log to `broadcast/<Script>.s.sol/<chainId>/` for replay/inspection.
+EVM deployments go through Foundry scripts in `script/`, driven by the Makefile. The live flow is three NUMBERED scripts run in order — `01_DeployFactory.s.sol`, `02_DeployShrincs.s.sol`, then `03_DeployCreationFeeSponsor.s.sol`. Steps 1 and 2 are idempotent; step 3 refuses to run if code already exists at the sponsor's predicted address. Each step writes a broadcast log to `broadcast/<Script>.s.sol/<chainId>/` for replay/inspection.
 
 > ⚠️ **Steps 1 and 2 are governance-sensitive.** `deploy-factory-<chain>` sets the initial WalletFactory owner; `deploy-shrincs-<chain>` sets the ShrincsPaymaster owner and requires the caller to be the factory owner (vetting is `onlyOwner`), as does `vet-impl-<chain>`.
 > Double-check `FACTORY_OWNER` / `SHRINCS_PAYMASTER_OWNER` are addresses you actually want as the long-term operators. Both steps require `PRIVATE_KEY` to be **`DEPLOY_OPERATOR`'s key** — live canonical addresses are sender-guarded CreateX deployments, a function of the operator address, and no other key can consume the canonical salts.
@@ -195,6 +195,15 @@ make deploy-shrincs-base-sepolia
 
 Env: `PRIVATE_KEY`, `DEPLOY_OPERATOR`, `SHRINCS_PAYMASTER_OWNER`, `SHRINCS_VERIFIER_PUBLIC_KEY` (abi-encoded verifier bundle from `scripts/gen-shrincs-paymaster-verifier.mjs` — the commitment and leaf budget are derived from it on-chain), `ETHERSCAN_API_KEY`.
 
+**3. Deploy the CreationFeeSponsor.** Pays the WalletFactory creation fee for users holding a ticket signed by the sponsor's UXMSS key. It lands at one address on every chain (CreateX, sender-guarded salt) and requires the canonical WalletFactory proxy on the chain. The script refuses to run if code already exists at the predicted address, and logs a loud warning if `SPONSOR_SALT_LABEL` differs from the canonical salt. Fund it by sending ETH to its address.
+
+```bash
+make dryrun-sponsor-base-sepolia
+make deploy-sponsor-base-sepolia
+```
+
+Env: `PRIVATE_KEY`, `DEPLOY_OPERATOR`, `SPONSOR_OWNER`, `SPONSOR_PK_SEED`, `SPONSOR_ROOT`, optional `SPONSOR_SALT_LABEL`, `ETHERSCAN_API_KEY`.
+
 **Ops: vet an implementation on the factory.** ⚠️ **Requires the calling `PRIVATE_KEY` to be the factory's current owner.** The factory's `vetImplementation` is `onlyOwner`, so any other key produces a revert; a successful vet makes the impl the new `latestWalletImpl`. **Contact Rick** for coordination if you're not the registered factory owner on the target chain.
 
 ```bash
@@ -211,13 +220,14 @@ Per-chain Makefile targets currently exist for **base_sepolia** as a worked exam
 
 1. Add an alias in `foundry.toml` `[rpc_endpoints]` and `[etherscan]`.
 2. Copy the `*-base-sepolia` targets in the `Makefile` and rename them for the new alias.
-3. Run steps 0–2 above against the new alias.
+3. Run steps 0–3 above against the new alias.
 
 For one-off runs against arbitrary chains, use the bare `make deploy-*` targets with an explicit RPC override:
 
 ```bash
 RPC_URL=$API_URL_SEPOLIA make deploy-factory
 RPC_URL=$API_URL_SEPOLIA make deploy-shrincs
+RPC_URL=$API_URL_SEPOLIA make deploy-sponsor
 ```
 
 Canonical contract addresses and salts are in [DEPLOYMENTS.md](DEPLOYMENTS.md).

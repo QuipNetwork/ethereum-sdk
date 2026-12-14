@@ -18,7 +18,6 @@ contract DeployCreationFeeSponsor is DeployCreationFeeSponsorBase {
 
         require(operator == DeployConstants.CANONICAL_OPERATOR, "DEPLOY_OPERATOR is not the canonical operator");
         require(vm.addr(privateKey) == operator, "PRIVATE_KEY is not DEPLOY_OPERATOR's key");
-        require(CREATEX.code.length > 0, "CreateX not deployed on this chain");
         require(params.owner != address(0), "SPONSOR_OWNER must be non-zero");
         require(params.pkSeed != bytes32(0), "SPONSOR_PK_SEED must be non-zero");
         require(params.root != bytes32(0), "SPONSOR_ROOT must be non-zero");
@@ -27,6 +26,11 @@ contract DeployCreationFeeSponsor is DeployCreationFeeSponsorBase {
         console.log("Deploy operator:", operator);
         console.log("Sponsor owner:  ", params.owner);
         console.log("Salt label:     ", params.saltLabel);
+        if (keccak256(bytes(params.saltLabel)) != keccak256(bytes(DeployConstants.CREATION_FEE_SPONSOR_SALT))) {
+            console.log("!!! WARNING: SPONSOR_SALT_LABEL differs from the canonical salt !!!");
+            console.log("!!! The sponsor will NOT land at the canonical address.        !!!");
+            console.log("!!! Canonical salt:", DeployConstants.CREATION_FEE_SPONSOR_SALT);
+        }
 
         address sponsor = _deploySponsorViaCreateX(operator, privateKey, params);
 
