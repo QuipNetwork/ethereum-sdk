@@ -229,19 +229,13 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
     function test_deployWallet_skipsARotationNamingAnUnsignedKey() public {
         SHRINCS.SigningKey memory next = _keygen("next-key");
         SHRINCS.SigningKey memory attacker = _keygen("attacker-key");
-        UXMSS.Signature memory ticket = _ticketFrom(
-            attacker,
-            ALICE,
-            ALICE_IDENTITY
-        );
         ICreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
             _rotation(ticketKey, 62, next, sponsor)
         );
         rotations[0].pkSeed = attacker.statefulPkSeed;
         rotations[0].root = attacker.statefulRoot;
 
-        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
-        _deployAs(ALICE, ALICE_IDENTITY, ticket, rotations);
+        _expectDeployUnderTheCurrentKey(rotations);
     }
 
     function _expectRotationSkipped(
@@ -249,17 +243,24 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         CreationFeeSponsor signedFor
     ) internal {
         SHRINCS.SigningKey memory next = _keygen("next-key");
-        UXMSS.Signature memory ticket = _ticketFrom(
-            next,
-            ALICE,
-            ALICE_IDENTITY
+        _expectDeployUnderTheCurrentKey(
+            _oneRotation(_rotation(ticketKey, leaf, next, signedFor))
         );
-        ICreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
-            _rotation(ticketKey, leaf, next, signedFor)
+    }
+
+    function _expectDeployUnderTheCurrentKey(
+        ICreationFeeSponsor.Rotation[] memory rotations
+    ) internal {
+        address wallet = _deployAs(
+            ALICE,
+            ALICE_IDENTITY,
+            _ticket(1, ALICE, ALICE_IDENTITY),
+            rotations
         );
 
-        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
-        _deployAs(ALICE, ALICE_IDENTITY, ticket, rotations);
+        assertEq(factory.walletOwner(wallet), ALICE);
+        assertEq(sponsor.pkSeed(), ticketKey.statefulPkSeed);
+        assertEq(sponsor.root(), ticketKey.statefulRoot);
     }
 
     function test_deployWallet_revertsWhen_ticketWasIssuedToAnotherUser()
