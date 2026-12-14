@@ -9,13 +9,7 @@ contract CreationFeeSponsor_ticketMessage is CreationFeeSponsorTest {
         address pinnedSponsor = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
         deployCodeTo(
             "CreationFeeSponsor.sol:CreationFeeSponsor",
-            abi.encode(
-                address(factory),
-                OWNER,
-                bytes32(0),
-                bytes32(0),
-                uint32(0)
-            ),
+            abi.encode(address(factory), OWNER, bytes32(0), bytes32(0)),
             pinnedSponsor
         );
         vm.chainId(8453);

@@ -27,24 +27,24 @@ contract CreationFeeSponsor is Ownable {
     bytes32 private constant TICKET_TAG =
         keccak256("quip.CreationFeeSponsor.ticket.v1");
 
+    uint32 public constant MAX_SIGNATURES = 64;
+    uint32 public constant TICKET_LEAVES = MAX_SIGNATURES - 3;
+
     IWalletFactory public immutable FACTORY;
 
-    bytes32 public immutable PK_SEED;
-    bytes32 public immutable ROOT;
-    uint32 public immutable MAX_SIGNATURES;
+    bytes32 public pkSeed;
+    bytes32 public root;
 
     constructor(
         IWalletFactory factory,
         address initialOwner,
         bytes32 pkSeed_,
-        bytes32 root_,
-        uint32 maxSignatures_
+        bytes32 root_
     ) {
         FACTORY = factory;
         _initializeOwner(initialOwner);
-        PK_SEED = pkSeed_;
-        ROOT = root_;
-        MAX_SIGNATURES = maxSignatures_;
+        pkSeed = pkSeed_;
+        root = root_;
     }
 
     receive() external payable {}
@@ -57,9 +57,9 @@ contract CreationFeeSponsor is Ownable {
     ) external returns (address) {
         if (
             !UXMSS.verify(
-                PK_SEED,
-                ROOT,
-                MAX_SIGNATURES,
+                pkSeed,
+                root,
+                TICKET_LEAVES,
                 abi.encodePacked(ticketMessage(msg.sender, commitment)),
                 ticket
             )

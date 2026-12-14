@@ -26,7 +26,7 @@ contract CreationFeeSponsorTest is Test {
     uint256 public constant IMPL_INDEX = 0;
     bytes32 public constant ALICE_IDENTITY = keccak256("alice identity");
     bytes public constant PAYLOAD = hex"c0ffee";
-    uint32 public constant MAX_TICKETS = 8;
+    uint32 public constant KEY_LEAVES = 64;
 
     function setUp() public virtual {
         WalletFactory factoryImpl = new WalletFactory(1 ether);
@@ -40,26 +40,25 @@ contract CreationFeeSponsorTest is Test {
         factory.setCreationFee(CREATION_FEE);
         vm.stopPrank();
 
-        ticketKey = _keygen(_ticketKeySeed(), _ticketBudget());
+        ticketKey = _keygen(_ticketKeySeed());
         sponsor = _deploySponsor();
         vm.deal(address(sponsor), SPONSOR_BALANCE);
         vm.deal(ALICE, 1 ether);
+    }
+
+    function test_setUp() public view {
+        assertEq(sponsor.MAX_SIGNATURES(), KEY_LEAVES);
     }
 
     function _ticketKeySeed() internal pure virtual returns (bytes memory) {
         return "sponsor-ticket-key";
     }
 
-    function _ticketBudget() internal pure virtual returns (uint32) {
-        return MAX_TICKETS;
-    }
-
     function _keygen(
-        bytes memory seed,
-        uint32 maxSignatures
+        bytes memory seed
     ) internal view returns (SHRINCS.SigningKey memory key) {
         bool ok;
-        (key, , ok) = SHRINCSTestSigner.keygen(seed, maxSignatures);
+        (key, , ok) = SHRINCSTestSigner.keygen(seed, KEY_LEAVES);
         require(ok, "ticket keygen failed");
     }
 
@@ -69,8 +68,7 @@ contract CreationFeeSponsorTest is Test {
                 IWalletFactory(address(factory)),
                 OWNER,
                 ticketKey.statefulPkSeed,
-                ticketKey.statefulRoot,
-                ticketKey.maxStatefulSignatures
+                ticketKey.statefulRoot
             );
     }
 

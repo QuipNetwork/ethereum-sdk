@@ -86,6 +86,17 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         otherSponsor.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
     }
 
+    function test_deployWallet_revertsWhen_ticketUsesARotationLeaf() public {
+        UXMSS.Signature memory ticket = _ticket(
+            sponsor.TICKET_LEAVES() + 1,
+            ALICE,
+            ALICE_IDENTITY
+        );
+
+        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        _deployAs(ALICE, ALICE_IDENTITY, ticket);
+    }
+
     function test_deployWallet_revertsWhen_ticketIsReused() public {
         UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
         _deployAs(ALICE, ALICE_IDENTITY, ticket);

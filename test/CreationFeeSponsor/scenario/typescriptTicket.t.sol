@@ -3,9 +3,9 @@ pragma solidity ^0.8.33;
 
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/UXMSS.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
+import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
 
 contract CreationFeeSponsor_typescriptTicket is CreationFeeSponsorTest {
-    uint32 public constant TS_TICKETS = 64;
     bytes32 public constant TS_PK_SEED =
         0x96cd9d0812cbf6751d7b2b5f57896d3d75f81e3e8258b8132f07b095030a3a07;
     bytes32 public constant TS_ROOT =
@@ -23,18 +23,23 @@ contract CreationFeeSponsor_typescriptTicket is CreationFeeSponsorTest {
         return abi.encodePacked(keccak256("typescript-ticket-key"));
     }
 
-    function _ticketBudget() internal pure override returns (uint32) {
-        return TS_TICKETS;
-    }
-
     function test_simulation_typescriptKeyMatchesTheSolidityKey() public view {
         assertEq(ticketKey.statefulPkSeed, TS_PK_SEED);
         assertEq(ticketKey.statefulRoot, TS_ROOT);
         assertEq(sponsor.ticketMessage(ALICE, ALICE_IDENTITY), TS_MESSAGE);
     }
 
-    function test_simulation_typescriptTicketAtTheLastLeafIsAccepted() public {
-        _deployWith(TS_TICKET_AT_LEAF_64);
+    function test_simulation_typescriptTicketAtARotationLeafIsRejected()
+        public
+    {
+        UXMSS.Signature memory ticket = abi.decode(
+            TS_TICKET_AT_LEAF_64,
+            (UXMSS.Signature)
+        );
+
+        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.prank(ALICE);
+        sponsor.deployWallet(ALICE_IDENTITY, IMPL_INDEX, PAYLOAD, ticket);
     }
 
     function test_simulation_typescriptTicketAtTheFirstLeafIsAccepted() public {
