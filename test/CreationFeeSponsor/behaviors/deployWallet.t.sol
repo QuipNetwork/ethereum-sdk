@@ -6,6 +6,7 @@ import {UXMSS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/UXMSS.sol";
 import {CREATE3} from "solady-0.1.26/src/utils/CREATE3.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
+import {ICreationFeeSponsor} from "../../../contracts/interfaces/ICreationFeeSponsor.sol";
 
 contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
     function _deployAs(
@@ -20,7 +21,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         address user,
         bytes32 commitment,
         UXMSS.Signature memory ticket,
-        CreationFeeSponsor.Rotation[] memory rotations
+        ICreationFeeSponsor.Rotation[] memory rotations
     ) internal returns (address) {
         vm.prank(user);
         return
@@ -36,15 +37,15 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
     function _noRotations()
         internal
         pure
-        returns (CreationFeeSponsor.Rotation[] memory)
+        returns (ICreationFeeSponsor.Rotation[] memory)
     {
-        return new CreationFeeSponsor.Rotation[](0);
+        return new ICreationFeeSponsor.Rotation[](0);
     }
 
     function _oneRotation(
-        CreationFeeSponsor.Rotation memory rotation
-    ) internal pure returns (CreationFeeSponsor.Rotation[] memory rotations) {
-        rotations = new CreationFeeSponsor.Rotation[](1);
+        ICreationFeeSponsor.Rotation memory rotation
+    ) internal pure returns (ICreationFeeSponsor.Rotation[] memory rotations) {
+        rotations = new ICreationFeeSponsor.Rotation[](1);
         rotations[0] = rotation;
     }
 
@@ -102,11 +103,30 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         assertEq(sponsor.root(), next.statefulRoot);
     }
 
+    function test_deployWallet_emitsKeyRotatedForAnAppliedRotation() public {
+        SHRINCS.SigningKey memory next = _keygen("next-key");
+        ICreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
+            _rotation(ticketKey, 62, next, sponsor)
+        );
+        UXMSS.Signature memory ticket = _ticketFrom(
+            next,
+            ALICE,
+            ALICE_IDENTITY
+        );
+
+        vm.expectEmit(address(sponsor));
+        emit ICreationFeeSponsor.KeyRotated(
+            ticketKey.statefulRoot,
+            next.statefulRoot
+        );
+        _deployAs(ALICE, ALICE_IDENTITY, ticket, rotations);
+    }
+
     function test_deployWallet_appliesPendingRotationsInOrder() public {
         SHRINCS.SigningKey memory next = _keygen("next-key");
         SHRINCS.SigningKey memory last = _keygen("last-key");
-        CreationFeeSponsor.Rotation[]
-            memory rotations = new CreationFeeSponsor.Rotation[](2);
+        ICreationFeeSponsor.Rotation[]
+            memory rotations = new ICreationFeeSponsor.Rotation[](2);
         rotations[0] = _rotation(ticketKey, 64, next, sponsor);
         rotations[1] = _rotation(next, 63, last, sponsor);
 
@@ -122,7 +142,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
 
     function test_deployWallet_acceptsARotationSignedWithoutAChainId() public {
         SHRINCS.SigningKey memory next = _keygen("next-key");
-        CreationFeeSponsor.Rotation memory rotation = _rotation(
+        ICreationFeeSponsor.Rotation memory rotation = _rotation(
             ticketKey,
             62,
             next,
@@ -145,7 +165,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
     {
         bytes32 bobIdentity = keccak256("bob identity");
         SHRINCS.SigningKey memory next = _keygen("next-key");
-        CreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
+        ICreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
             _rotation(ticketKey, 62, next, sponsor)
         );
         UXMSS.Signature memory aliceTicket = _ticketFrom(
@@ -167,7 +187,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
 
     function test_deployWallet_skipsAnUnverifiableRotation() public {
         SHRINCS.SigningKey memory next = _keygen("next-key");
-        CreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
+        ICreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
             _rotation(ticketKey, 62, next, sponsor)
         );
         rotations[0].signature.randomizer = keccak256("garbage");
@@ -194,7 +214,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         );
         UXMSS.Signature memory oldKeyTicket = _ticket(2, BOB, ALICE_IDENTITY);
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         _deployAs(BOB, ALICE_IDENTITY, oldKeyTicket);
     }
 
@@ -214,13 +234,13 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
             ALICE,
             ALICE_IDENTITY
         );
-        CreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
+        ICreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
             _rotation(ticketKey, 62, next, sponsor)
         );
         rotations[0].pkSeed = attacker.statefulPkSeed;
         rotations[0].root = attacker.statefulRoot;
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         _deployAs(ALICE, ALICE_IDENTITY, ticket, rotations);
     }
 
@@ -234,11 +254,11 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
             ALICE,
             ALICE_IDENTITY
         );
-        CreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
+        ICreationFeeSponsor.Rotation[] memory rotations = _oneRotation(
             _rotation(ticketKey, leaf, next, signedFor)
         );
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         _deployAs(ALICE, ALICE_IDENTITY, ticket, rotations);
     }
 
@@ -247,7 +267,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
     {
         UXMSS.Signature memory aliceTicket = _ticket(1, ALICE, ALICE_IDENTITY);
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         _deployAs(BOB, ALICE_IDENTITY, aliceTicket);
     }
 
@@ -256,7 +276,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
     {
         UXMSS.Signature memory aliceTicket = _ticket(1, ALICE, ALICE_IDENTITY);
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         _deployAs(ALICE, keccak256("other identity"), aliceTicket);
     }
 
@@ -266,7 +286,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         UXMSS.Signature memory ticket = _ticket(1, ALICE, ALICE_IDENTITY);
         vm.chainId(block.chainid + 1);
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         _deployAs(ALICE, ALICE_IDENTITY, ticket);
     }
 
@@ -277,7 +297,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
         CreationFeeSponsor otherSponsor = _deploySponsor();
         vm.deal(address(otherSponsor), SPONSOR_BALANCE);
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         vm.prank(ALICE);
         otherSponsor.deployWallet(
             ALICE_IDENTITY,
@@ -295,7 +315,7 @@ contract CreationFeeSponsor_deployWallet is CreationFeeSponsorTest {
             ALICE_IDENTITY
         );
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         _deployAs(ALICE, ALICE_IDENTITY, ticket);
     }
 

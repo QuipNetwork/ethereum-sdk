@@ -3,7 +3,7 @@ pragma solidity ^0.8.33;
 
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/UXMSS.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
-import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
+import {ICreationFeeSponsor} from "../../../contracts/interfaces/ICreationFeeSponsor.sol";
 
 contract CreationFeeSponsor_typescriptTicket is CreationFeeSponsorTest {
     bytes32 public constant TS_PK_SEED =
@@ -37,14 +37,14 @@ contract CreationFeeSponsor_typescriptTicket is CreationFeeSponsorTest {
             (UXMSS.Signature)
         );
 
-        vm.expectRevert(CreationFeeSponsor.InvalidTicket.selector);
+        vm.expectRevert(ICreationFeeSponsor.InvalidTicket.selector);
         vm.prank(ALICE);
         sponsor.deployWallet(
             ALICE_IDENTITY,
             IMPL_INDEX,
             PAYLOAD,
             ticket,
-            new CreationFeeSponsor.Rotation[](0)
+            new ICreationFeeSponsor.Rotation[](0)
         );
     }
 
@@ -64,7 +64,7 @@ contract CreationFeeSponsor_typescriptTicket is CreationFeeSponsorTest {
             IMPL_INDEX,
             PAYLOAD,
             ticket,
-            new CreationFeeSponsor.Rotation[](0)
+            new ICreationFeeSponsor.Rotation[](0)
         );
         assertEq(address(sponsor).balance, balanceBefore - CREATION_FEE);
     }

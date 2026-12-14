@@ -4,7 +4,7 @@ pragma solidity ^0.8.33;
 import {SHRINCS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/SHRINCS.sol";
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/UXMSS.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
-import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
+import {ICreationFeeSponsor} from "../../../contracts/interfaces/ICreationFeeSponsor.sol";
 
 contract CreationFeeSponsor_deployWalletGas is CreationFeeSponsorTest {
     function _ticketKeySeed() internal pure override returns (bytes memory) {
@@ -23,7 +23,7 @@ contract CreationFeeSponsor_deployWalletGas is CreationFeeSponsorTest {
             IMPL_INDEX,
             PAYLOAD,
             ticket,
-            new CreationFeeSponsor.Rotation[](0)
+            new ICreationFeeSponsor.Rotation[](0)
         );
         uint64 used = vm.lastCallGas().gasTotalUsed;
         emit log_named_uint("deployWallet gas at the last ticket leaf", used);
@@ -32,8 +32,8 @@ contract CreationFeeSponsor_deployWalletGas is CreationFeeSponsorTest {
 
     function test_simulation_deployWalletGasWithOneRotation() public {
         SHRINCS.SigningKey memory next = _keygen("sponsor-gas-next-key");
-        CreationFeeSponsor.Rotation[]
-            memory rotations = new CreationFeeSponsor.Rotation[](1);
+        ICreationFeeSponsor.Rotation[]
+            memory rotations = new ICreationFeeSponsor.Rotation[](1);
         rotations[0] = _rotation(ticketKey, 62, next, sponsor);
         UXMSS.Signature memory ticket = _signTicket(
             next,

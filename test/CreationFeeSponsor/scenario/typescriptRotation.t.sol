@@ -4,6 +4,7 @@ pragma solidity ^0.8.33;
 import {UXMSS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/UXMSS.sol";
 import {CreationFeeSponsorTest} from "../CreationFeeSponsor.t.sol";
 import {CreationFeeSponsor} from "../../../contracts/CreationFeeSponsor.sol";
+import {ICreationFeeSponsor} from "../../../contracts/interfaces/ICreationFeeSponsor.sol";
 import {IWalletFactory} from "../../../contracts/interfaces/IWalletFactory.sol";
 
 contract CreationFeeSponsor_typescriptRotation is CreationFeeSponsorTest {
@@ -76,15 +77,15 @@ contract CreationFeeSponsor_typescriptRotation is CreationFeeSponsorTest {
         _deploy(
             COMMITMENT_0,
             EPOCH_0_TICKET_AT_LEAF_61,
-            new CreationFeeSponsor.Rotation[](0)
+            new ICreationFeeSponsor.Rotation[](0)
         );
         assertEq(sponsor.root(), ROOT_0);
     }
 
     function test_simulation_typescriptRotationIsApplied() public {
-        CreationFeeSponsor.Rotation[]
-            memory rotations = new CreationFeeSponsor.Rotation[](1);
-        rotations[0] = CreationFeeSponsor.Rotation({
+        ICreationFeeSponsor.Rotation[]
+            memory rotations = new ICreationFeeSponsor.Rotation[](1);
+        rotations[0] = ICreationFeeSponsor.Rotation({
             pkSeed: PK_SEED_1,
             root: ROOT_1,
             signature: abi.decode(
@@ -102,7 +103,7 @@ contract CreationFeeSponsor_typescriptRotation is CreationFeeSponsorTest {
     function _deploy(
         bytes32 commitment,
         bytes memory encodedTicket,
-        CreationFeeSponsor.Rotation[] memory rotations
+        ICreationFeeSponsor.Rotation[] memory rotations
     ) internal {
         uint256 balanceBefore = TS_SPONSOR.balance;
         vm.prank(TS_WALLET);

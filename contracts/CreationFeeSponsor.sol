@@ -20,28 +20,38 @@ import {UXMSS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/UXMSS.sol";
 import {Ownable} from "solady-0.1.26/src/auth/Ownable.sol";
 import {SafeTransferLib} from "solady-0.1.26/src/utils/SafeTransferLib.sol";
 import {IWalletFactory} from "./interfaces/IWalletFactory.sol";
+import {ICreationFeeSponsor} from "./interfaces/ICreationFeeSponsor.sol";
 
-contract CreationFeeSponsor is Ownable {
-    error InvalidTicket();
-
-    struct Rotation {
-        bytes32 pkSeed;
-        bytes32 root;
-        UXMSS.Signature signature;
-    }
+contract CreationFeeSponsor is ICreationFeeSponsor, Ownable {
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                       CONSTANTS                        */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
 
     bytes32 private constant TICKET_TAG =
         keccak256("quip.CreationFeeSponsor.ticket.v1");
     bytes32 private constant ROTATION_TAG =
         keccak256("quip.CreationFeeSponsor.rotation.v1");
 
+    /// @inheritdoc ICreationFeeSponsor
     uint32 public constant MAX_SIGNATURES = 64;
+    /// @inheritdoc ICreationFeeSponsor
     uint32 public constant TICKET_LEAVES = MAX_SIGNATURES - 3;
 
+    /// @inheritdoc ICreationFeeSponsor
     IWalletFactory public immutable FACTORY;
 
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                        STORAGE                         */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @inheritdoc ICreationFeeSponsor
     bytes32 public pkSeed;
+    /// @inheritdoc ICreationFeeSponsor
     bytes32 public root;
+
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                      CONSTRUCTOR                       */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
 
     constructor(
         IWalletFactory factory,
@@ -57,6 +67,11 @@ contract CreationFeeSponsor is Ownable {
 
     receive() external payable {}
 
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                   EXTERNAL FUNCTIONS                   */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @inheritdoc ICreationFeeSponsor
     function deployWallet(
         bytes32 commitment,
         uint256 implementationIndex,
@@ -87,10 +102,16 @@ contract CreationFeeSponsor is Ownable {
             );
     }
 
+    /// @inheritdoc ICreationFeeSponsor
     function withdraw(address payable to, uint256 amount) external onlyOwner {
         SafeTransferLib.safeTransferETH(to, amount);
     }
 
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                     VIEW FUNCTIONS                     */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @inheritdoc ICreationFeeSponsor
     function rotationMessage(
         bytes32 currentRoot,
         bytes32 newPkSeed,
@@ -108,6 +129,7 @@ contract CreationFeeSponsor is Ownable {
             );
     }
 
+    /// @inheritdoc ICreationFeeSponsor
     function ticketMessage(
         address wallet,
         bytes32 commitment
@@ -124,6 +146,10 @@ contract CreationFeeSponsor is Ownable {
             );
     }
 
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                   PRIVATE FUNCTIONS                    */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
     function _rotate(Rotation calldata rotation) private {
         if (
             rotation.signature.authPath.length > TICKET_LEAVES &&
@@ -137,6 +163,7 @@ contract CreationFeeSponsor is Ownable {
                 rotation.signature
             )
         ) {
+            emit KeyRotated(root, rotation.root);
             pkSeed = rotation.pkSeed;
             root = rotation.root;
         }

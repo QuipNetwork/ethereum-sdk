@@ -9,6 +9,7 @@ import {LibClone} from "solady-0.1.26/src/utils/LibClone.sol";
 import {WalletFactory} from "../../contracts/WalletFactory.sol";
 import {IWalletFactory} from "../../contracts/interfaces/IWalletFactory.sol";
 import {CreationFeeSponsor} from "../../contracts/CreationFeeSponsor.sol";
+import {ICreationFeeSponsor} from "../../contracts/interfaces/ICreationFeeSponsor.sol";
 import {MockWallet} from "../mocks/MockWallet.sol";
 
 contract CreationFeeSponsorTest is Test {
@@ -106,9 +107,9 @@ contract CreationFeeSponsorTest is Test {
         uint32 leaf,
         SHRINCS.SigningKey memory to,
         CreationFeeSponsor target
-    ) internal view returns (CreationFeeSponsor.Rotation memory) {
+    ) internal view returns (ICreationFeeSponsor.Rotation memory) {
         return
-            CreationFeeSponsor.Rotation({
+            ICreationFeeSponsor.Rotation({
                 pkSeed: to.statefulPkSeed,
                 root: to.statefulRoot,
                 signature: _signTicket(

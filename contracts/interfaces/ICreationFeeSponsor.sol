@@ -1,0 +1,132 @@
+// Copyright (C) 2025 quip.network
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+pragma solidity ^0.8.33;
+
+import {UXMSS} from "@quip.network/hashsigs-solidity-0.4.0/contracts/UXMSS.sol";
+import {IWalletFactory} from "./IWalletFactory.sol";
+
+/// @title ICreationFeeSponsor
+/// @notice Pays the WalletFactory creation fee for users holding a ticket signed by the sponsor's
+///         stateful UXMSS key. The key has `MAX_SIGNATURES` leaves: the first `TICKET_LEAVES`
+///         sign tickets, the rest are reserved for rotating to the next key.
+interface ICreationFeeSponsor {
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                         ERRORS                         */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @notice Thrown when the ticket does not verify under the current key for the caller,
+    ///         commitment, chain and sponsor, or was signed at a rotation leaf.
+    error InvalidTicket();
+
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                         EVENTS                         */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @notice Emitted when a rotation verifies and replaces the sponsor key.
+    /// @param previousRoot The root of the key that signed the rotation.
+    /// @param newRoot The root of the key now in force.
+    event KeyRotated(bytes32 previousRoot, bytes32 newRoot);
+
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                        STRUCTS                         */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @notice A hand-over from the current key to the next one.
+    /// @param pkSeed The next key's public seed.
+    /// @param root The next key's Merkle root.
+    /// @param signature Signature by the current key, at a leaf above `TICKET_LEAVES`, over
+    ///        `rotationMessage(root(), pkSeed, root)`.
+    struct Rotation {
+        bytes32 pkSeed;
+        bytes32 root;
+        UXMSS.Signature signature;
+    }
+
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                   EXTERNAL FUNCTIONS                   */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @notice Applies `rotations` in order, then deploys the caller's wallet through the factory,
+    ///         paying the current creation fee from the sponsor's balance.
+    /// @dev A rotation that does not verify under the key in force at its turn is skipped, so a
+    ///      rotation already landed by another deploy never blocks this one.
+    /// @param commitment The wallet identity commitment passed to the factory.
+    /// @param implementationIndex The vetted implementation index passed to the factory.
+    /// @param payload The initialization payload passed to the factory.
+    /// @param ticket Signature by the current key, at a ticket leaf, over
+    ///        `ticketMessage(msg.sender, commitment)`.
+    /// @param rotations Pending rotations to apply before checking the ticket.
+    /// @return The deployed wallet address.
+    function deployWallet(
+        bytes32 commitment,
+        uint256 implementationIndex,
+        bytes calldata payload,
+        UXMSS.Signature calldata ticket,
+        Rotation[] calldata rotations
+    ) external returns (address);
+
+    /// @notice Sends `amount` wei of the sponsor's balance to `to`. Owner only.
+    /// @param to The recipient.
+    /// @param amount The amount in wei.
+    function withdraw(address payable to, uint256 amount) external;
+
+    /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
+    /*                    VIEW FUNCTIONS                      */
+    /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/
+
+    /// @notice The number of leaves in every sponsor key.
+    /// @return The leaf count.
+    function MAX_SIGNATURES() external view returns (uint32);
+
+    /// @notice The number of low leaves usable for tickets; leaves above it sign rotations only.
+    /// @return The ticket leaf count.
+    function TICKET_LEAVES() external view returns (uint32);
+
+    /// @notice The factory whose creation fee this sponsor pays.
+    /// @return The factory.
+    function FACTORY() external view returns (IWalletFactory);
+
+    /// @notice The public seed of the key in force.
+    /// @return The public seed.
+    function pkSeed() external view returns (bytes32);
+
+    /// @notice The Merkle root of the key in force.
+    /// @return The root.
+    function root() external view returns (bytes32);
+
+    /// @notice The message a rotation from `currentRoot` to the next key signs. Chain-agnostic, so
+    ///         one rotation signature lands on every chain sharing this sponsor address.
+    /// @param currentRoot The root of the key signing the rotation.
+    /// @param newPkSeed The next key's public seed.
+    /// @param newRoot The next key's Merkle root.
+    /// @return The message hash.
+    function rotationMessage(
+        bytes32 currentRoot,
+        bytes32 newPkSeed,
+        bytes32 newRoot
+    ) external view returns (bytes32);
+
+    /// @notice The message a ticket for `wallet` and `commitment` signs, bound to this chain and
+    ///         sponsor.
+    /// @param wallet The address that will call `deployWallet`.
+    /// @param commitment The wallet identity commitment.
+    /// @return The message hash.
+    function ticketMessage(
+        address wallet,
+        bytes32 commitment
+    ) external view returns (bytes32);
+}
