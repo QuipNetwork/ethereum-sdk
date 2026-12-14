@@ -112,16 +112,23 @@ implementation addresses hold no code on this chain.
 Post-state, read back from the chain: factory `owner()` is the operator,
 `MAX_FEE()` 1e18, `latestWalletImpl()` `0xF1d46c0D…7683`,
 `getVettedCodeCount()` 1; the wallet impl reports `SHRINCS_VERIFIER()`
-`0x650fE657…14B7` and `erc1271Version()` 1. `creationFee` and `executeFee` are
-0 until the owner sets them. The hashes above are matched to their steps by
+`0x650fE657…14B7` and `erc1271Version()` 1. The hashes above are matched to their steps by
 gas used and by the events in each receipt: `run-latest.json` mislabels them,
 as on earlier runs.
 
-Source verification: the factory proxy is verified on BscScan, and all three
-contracts are full matches on Sourcify (creation and runtime). BscScan's API
-rejects the factory impl and the wallet impl with a runtime-bytecode mismatch,
-as Etherscan's did on the other chains; the web form with the standard-JSON
-input (`forge verify-contract --show-standard-json-input`) is still to do.
+**Factory fees** (owner txs, BNB ≈ $441 at the time): `setCreationFee`
+0.00227 BNB ≈ $1 (tx
+`0xa586f2e6c3511767c3a91532a06ff7f493473ee5183a369b828b33d2da684e6f`, block
+139363232); `setExecuteFee` 0.0000227 BNB ≈ $0.01 (tx
+`0xb7d32830eb3034a894886194f6a5e00bfc334844b298b45fc640c0f3602dc371`, block
+139363246). `MAX_FEE` immutable is 1 BNB.
+
+Source verification: all three contracts are verified on BscScan and are full
+matches on Sourcify (creation and runtime). BscScan's API rejected the factory
+impl and the wallet impl with a runtime-bytecode mismatch, as Etherscan's did
+on the other chains; uploading the same standard-JSON input
+(`forge verify-contract --show-standard-json-input`) through BscScan's web form
+succeeded.
 
 ### `-beta.4` implementations (hashsigs-solidity 0.4.0) — Base Sepolia + OP Sepolia deployed 2026-12-08; Base mainnet + Ethereum deployed 2026-12-11
 

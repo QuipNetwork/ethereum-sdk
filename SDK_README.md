@@ -174,7 +174,7 @@ Every SHRINCS address is a sender-guarded CREATE3 value — identical on every c
 | OP Sepolia (11155420) | live |
 | Base (8453) | live (2026-08-28) — creation fee 0.0004 ETH, execute fee 0.000004 ETH; paymaster verifier at QUIP HD stateful index 1 / stateless index 0 |
 | Ethereum (1) | live (2026-09-17) — same fees as Base; paymaster verifier derived per-chain: `ShrincsSigner.create(secret, { network: 1 })`, derivation index 0 |
-| BNB Chain (56) | live (2026-12-14) — WalletFactory and the `-beta.4` wallet implementation only, no ShrincsPaymaster; fees not set yet |
+| BNB Chain (56) | live (2026-12-14) — WalletFactory and the `-beta.4` wallet implementation only, no ShrincsPaymaster; creation fee 0.00227 BNB, execute fee 0.0000227 BNB |
 | Sepolia (11155111), Optimism (10), BNB Chain testnet (97), MIDL (777) | not deployed |
 
 | Contract | Address |
