@@ -2,6 +2,9 @@
 pragma solidity ^0.8.33;
 
 import {Test} from "forge-std-1.14.0/Test.sol";
+import {SHRINCS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/SHRINCS.sol";
+import {UXMSS} from "@quip.network/hashsigs-solidity-0.3.0/contracts/UXMSS.sol";
+import {SHRINCSTestSigner} from "@quip.network/hashsigs-solidity-0.3.0/test/helpers/SHRINCSTestSigner.sol";
 import {LibClone} from "solady-0.1.26/src/utils/LibClone.sol";
 import {WalletFactory} from "../../contracts/WalletFactory.sol";
 import {IWalletFactory} from "../../contracts/interfaces/IWalletFactory.sol";
@@ -15,18 +18,17 @@ contract CreationFeeSponsorTest is Test {
     address public FACTORY_ADMIN = makeAddr("factoryAdmin");
     address public ALICE = makeAddr("alice");
     address public BOB = makeAddr("bob");
-    address public OWNER;
-    uint256 public OWNER_KEY;
+    address public OWNER = makeAddr("sponsorOwner");
+    SHRINCS.SigningKey internal ticketKey;
 
     uint256 public constant CREATION_FEE = 0.0004 ether;
     uint256 public constant SPONSOR_BALANCE = 1 ether;
     uint256 public constant IMPL_INDEX = 0;
     bytes32 public constant ALICE_IDENTITY = keccak256("alice identity");
     bytes public constant PAYLOAD = hex"c0ffee";
+    uint32 public constant MAX_TICKETS = 8;
 
     function setUp() public virtual {
-        (OWNER, OWNER_KEY) = makeAddrAndKey("sponsorOwner");
-
         WalletFactory factoryImpl = new WalletFactory(1 ether);
         factory = WalletFactory(
             payable(LibClone.deployERC1967(address(factoryImpl)))
@@ -44,6 +46,9 @@ contract CreationFeeSponsorTest is Test {
         );
         vm.deal(address(sponsor), SPONSOR_BALANCE);
         vm.deal(ALICE, 1 ether);
+
+        ticketKey = _keygen("sponsor-ticket-key", MAX_TICKETS);
+        _installTicketKey(ticketKey);
     }
 
     function test_setUp() public view virtual {
@@ -51,38 +56,56 @@ contract CreationFeeSponsorTest is Test {
         assertEq(address(sponsor.FACTORY()), address(factory));
         assertEq(address(sponsor).balance, SPONSOR_BALANCE);
         assertEq(factory.creationFee(), CREATION_FEE);
+        assertEq(sponsor.pkSeed(), ticketKey.statefulPkSeed);
+        assertEq(sponsor.root(), ticketKey.statefulRoot);
+        assertEq(sponsor.maxSignatures(), MAX_TICKETS);
+        assertEq(sponsor.keyVersion(), 1);
     }
 
-    function _expectedTicketDigest(
-        address sponsorAddress,
-        address user,
-        bytes32 commitment
-    ) internal view returns (bytes32) {
-        return
-            keccak256(
-                abi.encodePacked(
-                    "\x19Ethereum Signed Message:\n32",
-                    keccak256(
-                        abi.encode(
-                            block.chainid,
-                            sponsorAddress,
-                            user,
-                            commitment
-                        )
-                    )
-                )
-            );
+    function _keygen(
+        bytes memory seed,
+        uint32 maxSignatures
+    ) internal view returns (SHRINCS.SigningKey memory key) {
+        bool ok;
+        (key, , ok) = SHRINCSTestSigner.keygen(seed, maxSignatures);
+        require(ok, "ticket keygen failed");
+    }
+
+    function _installTicketKey(SHRINCS.SigningKey memory key) internal {
+        vm.prank(OWNER);
+        sponsor.setTicketKey(
+            key.statefulPkSeed,
+            key.statefulRoot,
+            key.maxStatefulSignatures
+        );
+    }
+
+    function _signTicket(
+        SHRINCS.SigningKey memory key,
+        uint32 leaf,
+        bytes32 message
+    ) internal view returns (UXMSS.Signature memory ticket) {
+        (SHRINCS.Signature memory sig, bool ok) = SHRINCSTestSigner
+            .signStatefulRawAtLeaf(key, leaf, abi.encodePacked(message));
+        require(ok, "ticket sign failed");
+        ticket = UXMSS.Signature({
+            randomizer: sig.randomizer,
+            counter: sig.counter,
+            chains: sig.chains,
+            authPath: sig.authPath
+        });
     }
 
     function _ticket(
-        uint256 signerKey,
+        uint32 leaf,
         address user,
         bytes32 commitment
-    ) internal view returns (bytes memory) {
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(
-            signerKey,
-            _expectedTicketDigest(address(sponsor), user, commitment)
-        );
-        return abi.encodePacked(r, s, v);
+    ) internal view returns (UXMSS.Signature memory) {
+        return
+            _signTicket(
+                ticketKey,
+                leaf,
+                sponsor.ticketMessage(user, commitment)
+            );
     }
 }
