@@ -219,9 +219,9 @@ Hardcoded constant. The wallets (`ShrincsWallet`, `QuipWallet`) inherit Solady's
 
 Prevents accidental or social-engineered admin abandonment.
 
-**Contracts:** QuipWallet, ShrincsWallet, WalletFactory, QuipPaymaster, ShrincsPaymaster
+**Contracts:** QuipWallet, ShrincsWallet, WalletFactory, QuipPaymaster, ShrincsPaymaster, CreationFeeSponsor
 
-**Violation consequence:** Renouncing factory ownership disables fee changes, implementation vetting, and fund withdrawal — permanently bricking the system.
+**Violation consequence:** Renouncing factory ownership disables fee changes, implementation vetting, and fund withdrawal — permanently bricking the system. Renouncing CreationFeeSponsor ownership removes the ticket-key reset (`setTicketKey`) and balance withdrawal, so a lost or leaked key could never be recovered.
 
 ---
 

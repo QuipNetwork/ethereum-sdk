@@ -40,6 +40,10 @@ interface ICreationFeeSponsor {
     ///         commitment, chain and sponsor, or was signed at a rotation leaf.
     error InvalidTicket();
 
+    /// @notice Thrown when `renounceOwnership` is called (always reverts), so the owner's key
+    ///         reset and withdraw recovery paths can never be destroyed.
+    error RenounceDisabled();
+
     /*´:°•.°+.*•´.*:˚.°*.˚•´.°:°•.°•.*:˚.°*.˚•´.°:°•.°+.*•´.*:*/
     /*                         EVENTS                         */
     /*.•°:°.´+˚.*°.˚:*.´•*.+°.•°:´*.•°.•°:°.´:•˚°.*°.˚:*.´+°.•*/

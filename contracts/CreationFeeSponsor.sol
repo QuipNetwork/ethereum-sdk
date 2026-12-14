@@ -112,6 +112,11 @@ contract CreationFeeSponsor is ICreationFeeSponsor, Ownable {
         root = root_;
     }
 
+    /// @notice Disabled; always reverts with `RenounceDisabled`.
+    function renounceOwnership() public payable override(Ownable) onlyOwner {
+        revert RenounceDisabled();
+    }
+
     /// @inheritdoc ICreationFeeSponsor
     function withdraw(address payable to, uint256 amount) external onlyOwner {
         SafeTransferLib.safeTransferETH(to, amount);
