@@ -112,6 +112,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://gitlab.com/quip.network/ethereum-sdk.git"
+    "url": "git+https://github.com/QuipNetwork/ethereum-sdk.git"
   }
 }
