@@ -1,0 +1,6 @@
+self-hosted-runner:
+  labels:
+    - amd64
+    - docker
+    - cuda
+    - macOS
